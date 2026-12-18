@@ -230,11 +230,11 @@
   }
   .g-head span{color:var(--ink2); font-size:13px}
   .g-stage{
-    position:relative; height:min(74vh,660px); min-height:380px;
+    position:relative; height:min(88vh,880px); min-height:440px;
     border-radius:var(--radius); overflow:hidden; background:#0b0c12;
     border:1px solid var(--line); box-shadow:var(--shadow);
   }
-  @media (max-width:560px){ .g-stage{height:64vh; min-height:340px} }
+  @media (max-width:560px){ .g-stage{height:80vh; min-height:420px} }
   .g-stage canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab}
   .g-stage canvas:active{cursor:grabbing}
   .g-stage:fullscreen{height:100%; min-height:0; border-radius:0; border:0; background:#0b0c12}
@@ -297,24 +297,178 @@
   .g-nav:active{transform:scale(.94); background:rgba(9,10,17,.8)}
   .g-hint{color:rgba(255,255,255,.85); font-size:12px; font-weight:600; text-align:center; text-shadow:0 1px 6px rgba(0,0,0,.8)}
   @media (max-width:560px){ .g-hint{display:none} }
-  .g-pad{
-    position:absolute; right:12px; bottom:74px; z-index:3;
-    display:grid; gap:6px; grid-template-columns:repeat(3,46px);
-    grid-template-areas:". f ." "l b r";
+  .g-viewnav{display:flex; gap:8px; align-items:center; margin-left:auto; flex:0 0 auto}
+  .g-joy{
+    position:absolute; left:14px; right:auto; bottom:76px; z-index:4;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    user-select:none; -webkit-user-select:none; touch-action:none;
   }
-  .g-pad button{
-    width:46px; height:46px; border-radius:12px; color:#fff; font-size:15px;
-    border:1px solid rgba(255,255,255,.32); background:rgba(9,10,17,.5);
-    -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
-    display:grid; place-items:center; user-select:none; -webkit-user-select:none; touch-action:none;
+  .g-joy-base{
+    position:relative; width:124px; height:124px; border-radius:50%;
+    border:1.5px solid rgba(255,255,255,.38); background:rgba(9,10,17,.48);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    box-shadow:0 8px 24px rgba(0,0,0,.35), inset 0 0 0 10px rgba(255,255,255,.04);
+    touch-action:none;
   }
-  .g-pad button.on, .g-pad button:active{background:var(--accent); border-color:var(--accent)}
-  .g-pad [data-move="fwd"]{grid-area:f}
-  .g-pad [data-move="left"]{grid-area:l}
-  .g-pad [data-move="back"]{grid-area:b}
-  .g-pad [data-move="right"]{grid-area:r}
+  .g-joy-base::before{
+    content:""; position:absolute; inset:16px; border-radius:50%;
+    border:1px dashed rgba(255,255,255,.22); pointer-events:none;
+  }
+  .g-joy-base::after{
+    content:"▲"; position:absolute; top:5px; left:50%; transform:translateX(-50%);
+    color:rgba(255,255,255,.55); font-size:9px; line-height:1; pointer-events:none;
+  }
+  .g-joy-knob{
+    position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:rgba(255,255,255,.92);
+    border:1px solid rgba(0,0,0,.18);
+    box-shadow:0 4px 14px rgba(0,0,0,.45), inset 0 -3px 8px rgba(0,0,0,.14), inset 0 2px 4px rgba(255,255,255,.9);
+    display:grid; place-items:center; pointer-events:none;
+  }
+  .g-joy-knob::after{
+    content:""; width:18px; height:18px; border-radius:50%;
+    background:rgba(9,10,17,.16); box-shadow:inset 0 1px 3px rgba(0,0,0,.25);
+  }
+  .g-joy.is-active .g-joy-base{border-color:rgba(255,255,255,.65); background:rgba(9,10,17,.62)}
+  .g-joy.is-active .g-joy-knob{background:var(--accent); border-color:rgba(255,255,255,.5)}
+  .g-joy.is-active .g-joy-knob::after{background:rgba(255,255,255,.35); box-shadow:none}
+  .g-joy-label{
+    color:rgba(255,255,255,.85); font-size:11px; font-weight:700; letter-spacing:.1em;
+    text-transform:uppercase; text-shadow:0 1px 6px rgba(0,0,0,.8); pointer-events:none;
+  }
+  @media (max-width:560px){
+    .g-joy{left:12px; bottom:72px}
+    .g-joy-base{width:116px; height:116px}
+    .g-joy-knob{width:50px; height:50px}
+  }
   .g-keys{color:var(--ink3); font-size:12px; margin:8px 2px 0}
   @media (hover:none){ .g-keys{display:none} }
+  .g-custbtn{margin-left:auto; align-self:center}
+
+  /* ---------- the grand gallery (through the door — walls you curate) ---------- */
+  .grand{margin:30px 0 4px}
+  .gg-intro{color:var(--ink2); font-size:13.5px; margin:0 2px 12px; max-width:660px}
+  .gg-modebar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px}
+  .gg-modebar .seg{margin-left:auto}
+  .gg-walltabs{display:flex; width:100%; margin-bottom:10px}
+  .gg-walltabs button{flex:1 1 0; text-align:center}
+  @media (max-width:560px){ .g-hint.gg-hint{display:block; font-size:11px} }
+  .ggsel{
+    background:var(--surface); border:1px solid var(--line); border-radius:12px;
+    box-shadow:var(--shadow); padding:12px 14px; margin-top:12px;
+  }
+  .ggsel-head{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+  .ggsel-head b{font-size:15.5px}
+  .ggsel-head span{color:var(--ink3); font-family:"IBM Plex Mono",monospace; font-size:11.5px}
+  .ggsel h5{margin:14px 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink3); font-weight:700}
+  .ggsel .seg{display:flex; width:100%}
+  .ggsel .seg button{flex:1 1 0}
+  .ggsel .row{display:flex; gap:8px; flex-wrap:wrap; margin-top:14px}
+  .gg-danger{color:#b91c1c !important; border-color:#e3b1b1 !important}
+  @media (prefers-color-scheme: dark){ .gg-danger{color:#f87171 !important; border-color:#5f2d2d !important} }
+
+  /* ---------- one stage, two wings: teleport fade + grand-gallery toolbar ---------- */
+  .g-fade{position:absolute; inset:0; background:#05050a; opacity:0; pointer-events:none; transition:opacity .3s ease; z-index:6}
+  .g-fade.on{opacity:1}
+  .gg-bar{
+    position:absolute; top:58px; left:50%; transform:translateX(-50%); z-index:5;
+    display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center;
+    max-width:calc(100% - 16px);
+  }
+  .gg-bar .toolbtn{
+    background:rgba(9,10,17,.72); color:#fff; border-color:rgba(255,255,255,.42);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .gg-bar .seg{background:rgba(9,10,17,.72); border-color:rgba(255,255,255,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
+  .gg-bar .seg button{color:rgba(255,255,255,.82)}
+  .gg-bar .seg button[aria-pressed="true"]{background:#fff; color:#14100a}
+  .gg-wallsel{
+    padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.42);
+    background:rgba(9,10,17,.72); color:#fff; font:inherit; font-weight:600; font-size:13px;
+    max-width:62vw; min-height:42px;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .gg-wallsel.light{
+    background:var(--surface); color:var(--ink); border-color:var(--line2);
+    -webkit-backdrop-filter:none; backdrop-filter:none; width:100%; max-width:none;
+  }
+  @media (max-width:560px){ .gg-bar{top:54px} }
+
+  /* ---------- inspect: the piece pops out INSIDE the stage ----------
+     The overlay lives inside #gStage, so it is part of the fullscreen
+     element: opening Inspect never leaves fullscreen, and closing it drops
+     you straight back into the hall you were standing in. */
+  .g-insp{
+    position:absolute; inset:0; z-index:20; display:flex; flex-direction:column;
+    padding:14px 14px calc(12px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:radial-gradient(120% 90% at 50% 28%, #2b3049 0%, #14161f 62%, #0b0c12 100%);
+    color:#fff;
+  }
+  .g-insp-head{display:flex; align-items:flex-start; gap:12px}
+  .g-insp-title{flex:1 1 auto; min-width:0}
+  .g-insp-title h3{
+    margin:0; font-family:"Barlow Condensed",sans-serif; font-weight:700;
+    font-size:clamp(24px,4.5vw,34px); line-height:1; text-transform:uppercase; letter-spacing:.02em;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .g-insp-meta{margin-top:5px; font-size:12.5px; color:rgba(255,255,255,.72); font-family:"IBM Plex Mono",monospace; line-height:1.45}
+  .g-insp-close{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; min-height:42px;
+    background:rgba(255,255,255,.1); color:#fff; border:1px solid rgba(255,255,255,.42);
+    border-radius:999px; padding:9px 15px; font-weight:800; font-size:13.5px;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .g-insp-close:active{transform:scale(.96); background:rgba(255,255,255,.22)}
+  .insp-stage{
+    position:relative; flex:1 1 auto; min-height:0; border-radius:12px; overflow:hidden; margin-top:10px;
+    background:transparent;
+    border:1px solid rgba(255,255,255,.14);
+  }
+  .insp-stage canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab}
+  .insp-stage canvas:active{cursor:grabbing}
+  .g-insp-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center}
+  .g-insp-actions .toolbtn{
+    background:rgba(255,255,255,.1); color:#fff; border-color:rgba(255,255,255,.42);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .g-insp-actions .toolbtn:active{background:rgba(255,255,255,.22)}
+  .g-insp-actions .g-insp-back{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); margin-left:auto}
+  .insp-hint{font-size:12.5px; color:rgba(255,255,255,.62); line-height:1.5; margin:10px 2px 0}
+  /* while Inspect is open the hall's own controls step aside */
+  .g-stage.inspecting .g-hud,
+  .g-stage.inspecting .g-joy,
+  .g-stage.inspecting .gg-bar{visibility:hidden; pointer-events:none}
+
+  /* ---------- room customization sheet ---------- */
+  .swatches{display:flex; flex-wrap:wrap; gap:8px}
+  .swatch{
+    display:inline-flex; align-items:center; gap:8px; min-height:44px;
+    border:1.5px solid var(--line2); background:var(--surface2); color:var(--ink);
+    border-radius:10px; padding:8px 12px; font-weight:600; font-size:13px;
+  }
+  .swatch[aria-pressed="true"]{border-color:var(--accent); box-shadow:0 0 0 1.5px var(--accent)}
+  .swatch:active{transform:scale(.97)}
+  .swdots{display:inline-flex; flex:0 0 auto}
+  .swdots i{width:16px; height:16px; border-radius:50%; border:1px solid rgba(0,0,0,.28); margin-left:-5px}
+  .swdots i:first-child{margin-left:0}
+
+  /* ---------- gallery card list (under the 3D hall) ---------- */
+  .glist{margin:22px 0 4px}
+  .gl-row{
+    display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+    background:var(--surface); border:1px solid var(--line); border-radius:12px;
+    padding:8px 12px 8px 8px; margin-bottom:8px; box-shadow:var(--shadow); color:var(--ink);
+  }
+  .gl-row:active{transform:scale(.99)}
+  .gl-thumbs{display:flex; flex:0 0 auto; border-radius:7px; overflow:hidden; background:var(--bg2)}
+  .gl-thumbs img{width:40px; height:56px; object-fit:cover}
+  .gl-thumbs.land img{width:56px; height:40px}
+  .gl-main{flex:1 1 auto; min-width:0}
+  .gl-name{display:block; font-weight:700; font-size:14.5px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gl-sub{display:block; font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px}
+  .gl-val{font-weight:800; font-size:13.5px; text-align:right; white-space:nowrap; flex:0 0 auto}
+  .gl-val small{display:block; font-weight:500; color:var(--ink3); font-size:10.5px; text-transform:uppercase; letter-spacing:.05em}
 
   /* ---------- card grid ---------- */
   .grid{display:grid; gap:12px; grid-template-columns:repeat(2,1fr)}
@@ -481,6 +635,9 @@
     <div class="g-head">
       <h2>The Gallery</h2>
       <span id="gCount"></span>
+      <button class="toolbtn g-custbtn" id="gCustBtn" aria-haspopup="dialog">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px"><path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3-3.5 3H16a2.5 2.5 0 0 0-2 4c.4.5.5 1 .5 1.5 0 .8-1 1.5-2.5 1.5Z"/><circle cx="7.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/></svg>Customize room
+      </button>
     </div>
     <div id="gEmpty" class="empty hidden">
       <strong>The walls are bare.</strong><br />Mark cards as owned in the checklist and they hang here — framed, in tier order, with connected art joined into single pieces.
@@ -492,25 +649,92 @@
       <div class="g-hud g-hud-top">
         <div class="g-hud-label" id="gNow">Entrance</div>
         <div class="g-topbtns">
-          <button class="g-viewbtn hidden" id="gViewBtn">Inspect piece</button>
           <button class="g-fsbtn" id="gFsBtn" aria-label="Gallery full screen">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
           </button>
         </div>
       </div>
-      <div class="g-pad" aria-label="Walk controls">
-        <button data-move="fwd" aria-label="Walk forward">▲</button>
-        <button data-move="left" aria-label="Step left">◀</button>
-        <button data-move="back" aria-label="Walk backward">▼</button>
-        <button data-move="right" aria-label="Step right">▶</button>
+      <div class="g-joy" id="gJoy" aria-label="Walk joystick">
+        <div class="g-joy-base" id="gJoyBase" role="application" aria-label="Drag to walk — push up to walk forward, in any direction to move">
+          <div class="g-joy-knob" id="gJoyKnob"></div>
+        </div>
+        <span class="g-joy-label">Move</span>
       </div>
       <div class="g-hud g-hud-bottom">
-        <button class="g-nav" id="gPrev" aria-label="Previous stop">‹</button>
-        <span class="g-hint">Drag to look around · tap a framed card to walk up to it</span>
-        <button class="g-nav" id="gNext" aria-label="Next stop">›</button>
+        <span class="g-hint" id="gHint">Joystick to walk · drag to look around · tap a framed card to inspect it up close · walk through the door by the entrance to step into the Grand Gallery</span>
+        <div class="g-viewnav" aria-label="View controls">
+          <button class="g-nav" id="gPrev" aria-label="Previous stop">‹</button>
+          <button class="g-nav" id="gNext" aria-label="Next stop">›</button>
+        </div>
+      </div>
+      <div class="gg-bar hidden" id="ggBar">
+        <button class="toolbtn" id="ggHangBtn">+ Hang a card</button>
+        <div class="seg" id="ggModeSeg" role="group" aria-label="Grand Gallery mode">
+          <button data-m="edit" aria-pressed="true">Arrange</button>
+          <button data-m="walk" aria-pressed="false">Walk it</button>
+        </div>
+        <select class="gg-wallsel" id="ggWallSel" aria-label="Choose a wall"></select>
+      </div>
+      <div class="g-fade" id="gFade" aria-hidden="true"></div>
+      <!-- inspect lives INSIDE the stage: the piece pops out right here, in
+           the world — fullscreen included — never in a page popup outside it -->
+      <div class="g-insp hidden" id="inspOverlay" role="dialog" aria-modal="false" aria-label="Inspect piece">
+        <div class="g-insp-head">
+          <div class="g-insp-title">
+            <h3 id="inspName"></h3>
+            <div class="g-insp-meta" id="inspMeta"></div>
+          </div>
+          <button class="g-insp-close" id="inspClose" aria-label="Close inspect and return to the gallery">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+            Close
+          </button>
+        </div>
+        <div class="insp-stage" id="inspStage"></div>
+        <p class="insp-hint">Drag on the piece to spin it. The card back is a stylized stand-in — the set data has no scan of the back.</p>
+        <div class="g-insp-actions">
+          <button class="toolbtn" id="inspFlip">Flip over</button>
+          <button class="toolbtn" id="inspReset">Reset view</button>
+          <button class="toolbtn g-insp-back" id="inspBack">Back to the gallery</button>
+        </div>
       </div>
     </div>
-    <p class="g-keys">Keyboard: W A S D or the arrow keys walk the hall · drag with the mouse to look · click a framed card to walk up to it.</p>
+    <p class="g-keys">Walk with the joystick (bottom left) or W A S D / arrow keys · drag to look · tap or click a framed card to inspect it — it pops out right inside the hall.</p>
+  </section>
+
+  <section id="galleryList" class="glist hidden" aria-label="Cards in the gallery">
+    <div class="g-head">
+      <h2>On the walls</h2>
+      <span id="glCount"></span>
+    </div>
+    <div id="glRows"></div>
+  </section>
+
+  <div id="ggEmpty" class="empty hidden"></div>
+
+  <div id="ggSel" class="ggsel hidden">
+    <div class="ggsel-head"><b id="ggSelName"></b><span id="ggSelSub"></span></div>
+    <h5>Size</h5>
+    <div class="seg" id="ggSizeSeg" role="group" aria-label="Piece size">
+      <button data-v="small">Small</button>
+      <button data-v="medium">Medium</button>
+      <button data-v="large">Large</button>
+    </div>
+    <h5>Wall</h5>
+    <select class="gg-wallsel light" id="ggWallSel2" aria-label="Wall for this piece"></select>
+    <div class="row">
+      <button class="toolbtn" id="ggNudgeL" aria-label="Nudge piece left">◀ Nudge</button>
+      <button class="toolbtn" id="ggNudgeR" aria-label="Nudge piece right">Nudge ▶</button>
+      <button class="toolbtn" id="ggCenter">Center</button>
+      <button class="toolbtn gg-danger" id="ggRemove">Take down</button>
+    </div>
+  </div>
+
+  <section id="ggListWrap" class="glist hidden" aria-label="Pieces hung in the Grand Gallery">
+    <div class="g-head">
+      <h2>Hung in the Grand Gallery</h2>
+      <span id="ggListCount"></span>
+    </div>
+    <div id="ggRows"></div>
   </section>
 
   <section id="connected" class="connected hidden" aria-label="Connected art">
@@ -559,6 +783,52 @@
       <button class="toolbtn" id="actClear">Clear tier</button>
     </div>
     <p class="immersive-hint">Full screen on iPhone: tap <strong>Full screen</strong> for immersive mode here. For no browser bars at all, open this page in Safari → Share → <strong>Add to Home Screen</strong>, then launch it from your home screen.</p>
+  </div>
+</div>
+
+<!-- room customization sheet: themes, frames, mats, sizes, lighting for the gallery -->
+<div class="scrim" id="custScrim" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <button class="x" data-close aria-label="Close">✕</button>
+    <h3>Customize the room</h3>
+    <p>Make the gallery yours — the room restyles itself as you pick.</p>
+    <h4>Room style</h4>
+    <div class="swatches" id="themeSwatches"></div>
+    <h4>Frame</h4>
+    <div class="seg" id="frameSeg" role="group" aria-label="Frame style">
+      <button data-v="gold">Gold</button>
+      <button data-v="black">Black</button>
+      <button data-v="walnut">Walnut</button>
+      <button data-v="silver">Silver</button>
+      <button data-v="none">None</button>
+    </div>
+    <h4>Mat board</h4>
+    <div class="seg" id="matSeg" role="group" aria-label="Mat board">
+      <button data-v="cream">Cream</button>
+      <button data-v="white">White</button>
+      <button data-v="none">No mat</button>
+    </div>
+    <h4>Piece size</h4>
+    <div class="seg" id="sizeSeg" role="group" aria-label="Piece size">
+      <button data-v="small">Small</button>
+      <button data-v="medium">Medium</button>
+      <button data-v="large">Large</button>
+    </div>
+    <h4>Ceiling spotlights</h4>
+    <div class="seg" id="spotSeg" role="group" aria-label="Ceiling spotlights">
+      <button data-v="on">On</button>
+      <button data-v="off">Off</button>
+    </div>
+  </div>
+</div>
+
+<!-- hang-a-card sheet: pick an owned card (or a full connected piece) for the grand gallery wall -->
+<div class="scrim" id="hangScrim" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <button class="x" data-close aria-label="Close">✕</button>
+    <h3>Hang a card</h3>
+    <p>It goes up in the <b id="hangWallName">Atrium</b> — drag it into place after. Every copy you own can hang separately.</p>
+    <div id="hangRows"></div>
   </div>
 </div>
 
@@ -644,7 +914,7 @@ let state = { qty:{}, want:{}, serial:{} };
 let filter = "all", query = "";
 const STORE_KEY = "jin4-tracker-v1";
 function saveState(){
-  const data = JSON.stringify(state);
+  const data = JSON.stringify({ qty: state.qty, want: state.want, serial: state.serial, prefs: GALLERY_PREFS, hangings: HANGINGS });
   try { localStorage.setItem(STORE_KEY, data); return; } catch(e){}
   try { sessionStorage.setItem(STORE_KEY, data); } catch(e){}
 }
@@ -666,6 +936,35 @@ function restoreSaved(){
     Object.entries(obj[k] || {}).forEach(([id, v]) => { const c = fn(v); if (valid.has(id) && c) clean[k][id] = c; });
   });
   state = clean;
+  if (obj.prefs && typeof obj.prefs === "object"){
+    const p = obj.prefs;
+    if (ROOM_THEMES[p.theme]) GALLERY_PREFS.theme = p.theme;
+    if (FRAME_STYLES[p.frame] || p.frame === "none") GALLERY_PREFS.frame = p.frame;
+    if (MAT_COLORS[p.mat]) GALLERY_PREFS.mat = p.mat;
+    if (SIZE_SCALE[p.size]) GALLERY_PREFS.size = p.size;
+    if (typeof p.spots === "boolean") GALLERY_PREFS.spots = p.spots;
+  }
+  if (Array.isArray(obj.hangings)){
+    const cleanH = [];
+    obj.hangings.forEach(h => {
+      if (!h || !Array.isArray(h.ids) || !h.ids.length) return;
+      const ids = h.ids.filter(id => valid.has(id));
+      if (ids.length !== h.ids.length || !ids.length) return;
+      if (ids.length > 1){
+        const g = GROUP_OF[ids[0]];
+        if (!g || g.ids.length !== ids.length || !g.ids.every(x => ids.includes(x))) return;
+      }
+      const mig = migrateWallId(h);
+      cleanH.push({
+        ids,
+        wall: mig.wall,
+        u: mig.u,
+        y: Math.max(0.4, Math.min(3.9, parseFloat(h.y) || 1.95)),
+        size: HANG_SIZE[h.size] ? h.size : "medium"
+      });
+    });
+    HANGINGS = cleanH;
+  }
   Object.keys(cardEls).forEach(id => { const r = cardEls[id]; if (r.serIn) r.serIn.value = state.serial[id] || ""; });
 }
 
@@ -819,6 +1118,7 @@ tiersEl.addEventListener("input", e => {
 
 function setFilter(f){
   filter = f;
+  if (f !== "gallery" && typeof isInspectOpen === "function" && isInspectOpen()) closeInspect();
   document.querySelectorAll("#mainTabs button").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === f ? "true" : "false"));
   applyFilter();
 }
@@ -903,6 +1203,7 @@ function refreshSummary(){
     chip.classList.toggle("done", n === tot);
   });
   document.title = "Jin 4 Tracker — " + owned + "/" + TOTAL + " owned";
+  pruneHangings();
   saveState();
   renderConnected();
 }
@@ -922,7 +1223,7 @@ function applyFilter(){
   const inGallery = filter === "gallery";
   galleryEl.classList.toggle("hidden", !inGallery);
   document.body.classList.toggle("in-gallery", inGallery);
-  if (inGallery) enterGallery(); else exitGallery();
+  if (inGallery){ enterGallery(); } else { exitGallery(); exitGrand(); }
   let anyVisible = inGallery;
   TIERS.forEach(([key]) => {
     const sec = document.getElementById("tier-" + key);
@@ -949,6 +1250,7 @@ function renderConnected(){
   CONNECT_GROUPS.forEach(g => {
     if (g.ids.every(id => (state.qty[id] || 0) > 0)) g.ids.forEach(id => cardEls[id].root.classList.add("linked"));
   });
+  renderGalleryList();
   if (filter !== "gallery"){ connectedEl.classList.add("hidden"); return; }
   let html = "", shown = 0;
   CONNECT_GROUPS.forEach((g, gi) => {
@@ -994,6 +1296,47 @@ function renderConnected(){
   connectedList.innerHTML = html;
   connectedEl.classList.toggle("hidden", shown === 0);
 }
+/* ============ GALLERY CARD LIST — the hanging pieces as a plain list under the hall ============
+   Same exhibits as the 3D walls (owned singles + completed connected-art groups joined),
+   in the same order. Tapping a row opens the same inspect view as the gallery itself. */
+const glistEl = $("#galleryList"), glRows = $("#glRows"), glCount = $("#glCount");
+function renderGalleryList(){
+  renderGrandList();
+  if (filter !== "gallery"){ glistEl.classList.add("hidden"); return; }
+  const ex = galleryExhibits();
+  let html = "", shown = 0;
+  ex.forEach((e, i) => {
+    const name = exhibitName(e);
+    const search = (name + " " + e.ids.map(id => cardEls[id].code + " " + cardEls[id].name).join(" ")).toLowerCase();
+    if (query && !search.includes(query)) return;
+    shown++;
+    const thumbs = e.ids.map(id => {
+      const rec = cardEls[id];
+      return `<img src="${fileOf(rec.tier, rec.num)}" alt="" loading="lazy" />`;
+    }).join("");
+    const val = e.ids.reduce((a, id) => a + (cardEls[id].val || 0) * (state.qty[id] || 0), 0);
+    const anyVal = e.ids.some(id => cardEls[id].val != null);
+    const copies = e.ids.reduce((a, id) => a + (state.qty[id] || 0), 0);
+    const sub = e.group ? exhibitSub(e)
+      : cardEls[e.ids[0]].code + (cardEls[e.ids[0]].run ? " · /" + cardEls[e.ids[0]].run : "");
+    html += `<button class="gl-row" data-glex="${i}" aria-label="View ${name}">
+      <span class="gl-thumbs${e.land ? " land" : ""}">${thumbs}</span>
+      <span class="gl-main"><span class="gl-name">${name}</span><span class="gl-sub">${sub}</span></span>
+      <span class="gl-val">${anyVal ? money(val) : "—"}<small>${copies} ${copies === 1 ? "copy" : "copies"}</small></span>
+    </button>`;
+  });
+  glRows.innerHTML = html;
+  glCount.textContent = shown ? shown + (shown === 1 ? " piece" : " pieces") : "";
+  glistEl.classList.toggle("hidden", shown === 0);
+}
+glistEl.addEventListener("click", e => {
+  const b = e.target.closest("[data-glex]");
+  if (!b) return;
+  const ex = galleryExhibits()[parseInt(b.dataset.glex, 10)];
+  if (!ex) return;
+  openInspect(ex);
+});
+
 connectedList.addEventListener("click", e => {
   const pg = e.target.closest("[data-piecegroup]");
   if (pg) { openPieceLightbox(CONNECT_GROUPS[parseInt(pg.dataset.piecegroup, 10)]); return; }
@@ -1047,12 +1390,44 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") document.que
    framed piece. Built lazily on first visit; rebuilt when the owned set
    changes. The checklist state above is the only input — nothing new is saved. */
 const galleryEl = $("#gallery"), gStage = $("#gStage"), gEmpty = $("#gEmpty"), gErr = $("#gErr");
-const gCount = $("#gCount"), gNow = $("#gNow"), gViewBtn = $("#gViewBtn");
+const gCount = $("#gCount"), gNow = $("#gNow");
 const REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-const WALL_X = 3.1, EYE = 1.62, HANG_Y = 1.66;
+const WALL_X = 4.2, EYE = 1.62, HANG_Y = 1.66;
 let G = null;                 // three.js world {renderer, scene, camera, pos, yaw, pitch, pick, hallL, running, raf}
 let gSig = "", gExhibits = [], gStops = [], gView = 0, gNear = -1, gLastStop = -1, gGlide = null;
 const gKeys = { fwd:false, back:false, left:false, right:false };
+const gJoyVec = { x: 0, y: 0 };   // joystick: x = strafe right, y = forward, each -1..1 (analog)
+
+/* ============ ROOM CUSTOMIZATION — themes, frames, mats, sizes, lighting ============
+   The visitor's styling choices for the room. Saved alongside the collection
+   (see saveState / restoreSaved) and read by the hall builder every time the
+   room is (re)built, so a pick restyles the room immediately. */
+const GALLERY_PREFS = { theme: "classic", frame: "gold", mat: "cream", size: "medium", spots: true };
+const ROOM_THEMES = {
+  classic:  { name: "Classic charcoal", wall: 0x38333f, trim: 0x1e1a26, ceil: 0x17161d, floor: 0xffffff,
+              carpet: 0x5d1f24, bench: 0x241a12, panel: 0xffe9c4, light: 0xffd9a0, lightI: 26,
+              hemiSky: 0xfff2df, hemiGnd: 0x1a1410, hemi: 0.95, ambC: 0xffe8cc, amb: 0.3, bg: 0x0b0c12 },
+  white:    { name: "White cube", wall: 0xe9e7e1, trim: 0x2b2b30, ceil: 0xf5f4f0, floor: 0xd9d4c9,
+              carpet: 0x878b93, bench: 0x3a3a40, panel: 0xffffff, light: 0xffffff, lightI: 30,
+              hemiSky: 0xffffff, hemiGnd: 0x8a8378, hemi: 1.3, ambC: 0xffffff, amb: 0.55, bg: 0xdcd9d1 },
+  oak:      { name: "Warm oak", wall: 0x6e4f34, trim: 0x2e2013, ceil: 0x251a10, floor: 0xffffff,
+              carpet: 0x74342a, bench: 0x2b1c0e, panel: 0xffdfae, light: 0xffc98a, lightI: 26,
+              hemiSky: 0xffe6c4, hemiGnd: 0x201409, hemi: 0.9, ambC: 0xffd9a8, amb: 0.3, bg: 0x140d07 },
+  midnight: { name: "Midnight", wall: 0x1d2436, trim: 0x0d1017, ceil: 0x0a0c12, floor: 0x9aa3b8,
+              carpet: 0x232c47, bench: 0x11141d, panel: 0xd6e4ff, light: 0xbfd4ff, lightI: 20,
+              hemiSky: 0xcdd9ff, hemiGnd: 0x05070c, hemi: 0.6, ambC: 0xafc4ff, amb: 0.18, bg: 0x05070d },
+  burgundy: { name: "Burgundy salon", wall: 0x571f26, trim: 0x241016, ceil: 0x1c0d10, floor: 0xffffff,
+              carpet: 0x2e2a4a, bench: 0x201114, panel: 0xffe9c4, light: 0xffd9a0, lightI: 24,
+              hemiSky: 0xffe9cf, hemiGnd: 0x170a08, hemi: 0.85, ambC: 0xffe2b8, amb: 0.28, bg: 0x100608 }
+};
+const FRAME_STYLES = {
+  gold:   { back: 0x2b1d12, trim: 0xc9a24a, metal: 0.85, rough: 0.32 },
+  black:  { back: 0x101014, trim: 0x1d1d22, metal: 0.2,  rough: 0.5 },
+  walnut: { back: 0x4a2f1a, trim: 0x77502a, metal: 0.05, rough: 0.55 },
+  silver: { back: 0x2a2c30, trim: 0xc9cdd6, metal: 0.9,  rough: 0.28 }
+};
+const MAT_COLORS = { cream: 0xf3eee2, white: 0xffffff, none: 0x14141c };
+const SIZE_SCALE = { small: 0.82, medium: 1, large: 1.28 };
 
 function galleryExhibits(){
   const list = [], used = new Set();
@@ -1083,13 +1458,17 @@ function exhibitSub(e){
   const rec = cardEls[e.ids[0]];
   return rec.code + (rec.run ? " · /" + rec.run : "") + " · " + (rec.val != null ? money(rec.val) : "No sales yet");
 }
-function exhibitSize(e){
+function exhibitSize(e){ return exhibitSizeK(e, SIZE_SCALE[GALLERY_PREFS.size] || 1); }
+function exhibitSizeK(e, k){
+  const gap = GALLERY_PREFS.mat === "none" ? 0.004 : 0.04;
+  let s;
   if (e.group){
-    if (e.land) return { w: 1.02 * e.ids.length + 0.04 * (e.ids.length - 1), h: 1.02 / 1.402, pw: 1.02, ph: 1.02 / 1.402 };
-    return { w: 0.86 * e.ids.length + 0.04 * (e.ids.length - 1), h: 0.86 / 0.711, pw: 0.86, ph: 0.86 / 0.711 };
+    if (e.land) s = { w: 1.18 * e.ids.length + gap * (e.ids.length - 1), h: 1.18 / 1.402, pw: 1.18, ph: 1.18 / 1.402 };
+    else s = { w: 1.0 * e.ids.length + gap * (e.ids.length - 1), h: 1.0 / 0.711, pw: 1.0, ph: 1.0 / 0.711 };
   }
-  if (e.land) return { w: 1.3, h: 1.3 / 1.402, pw: 1.3, ph: 1.3 / 1.402 };
-  return { w: 0.86, h: 0.86 / 0.711, pw: 0.86, ph: 0.86 / 0.711 };
+  else if (e.land) s = { w: 1.55, h: 1.55 / 1.402, pw: 1.55, ph: 1.55 / 1.402 };
+  else s = { w: 1.0, h: 1.0 / 0.711, pw: 1.0, ph: 1.0 / 0.711 };
+  return { w: s.w * k, h: s.h * k, pw: s.pw * k, ph: s.ph * k, gap: gap * k };
 }
 
 function enterGallery(){
@@ -1099,7 +1478,8 @@ function enterGallery(){
   gCount.textContent = ex.length ? ex.length + (ex.length === 1 ? " piece" : " pieces") + " hanging" : "";
   if (!ex.length){
     gEmpty.classList.remove("hidden"); gStage.classList.add("hidden"); gSig = "";
-    exitGallery(); return;
+    $("#ggBar").classList.add("hidden");
+    exitGallery(); exitGrand(); return;
   }
   gEmpty.classList.add("hidden"); gStage.classList.remove("hidden");
   if (typeof THREE === "undefined"){ showGalleryError(); return; }
@@ -1107,9 +1487,7 @@ function enterGallery(){
     if (!G) buildGalleryWorld();
     const sig = ex.map(e => e.ids.join("+")).join("|");
     if (sig !== gSig){ buildExhibits(ex); gSig = sig; }
-    onGalleryResize();
-    startGalleryLoop();
-    refreshGalleryHud();
+    setZone(gZone);
   } catch (err){ showGalleryError(); }
 }
 function showGalleryError(){
@@ -1122,10 +1500,79 @@ function exitGallery(){
     if (exit) { try { exit.call(document); } catch (err){} }
   }
   if (typeof immersiveTarget !== "undefined" && immersiveTarget === gStage) exitImmersive();
+  gJoyVec.x = 0; gJoyVec.y = 0;
+  stopMainLoop();
+}
+function stopMainLoop(){
   if (!G) return;
   G.running = false;
   if (G.raf) cancelAnimationFrame(G.raf);
   G.raf = 0;
+}
+
+/* ---------- ONE experience, two wings ----------
+   The main hall and the Grand Gallery share this single stage. Walking into
+   the main hall's door (or tapping it) fades the view and teleports you into
+   the museum's atrium; the museum's own door, on its atrium south wall,
+   brings you back the same way. No second page, no second stage. */
+let gZone = "main";   // "main" | "grand"
+let gTeleporting = false;
+let ggPendingSelect = -1;   // hung-list tap while in the main hall: land in Arrange on this piece
+function setZone(z){
+  gZone = z;
+  gFocus = z === "grand" ? "grand" : "main";
+  const grand = z === "grand";
+  /* Build the grand world BEFORE toggling canvas visibility: on the first
+     entry GG doesn't exist yet when the toggle below runs, and the new
+     canvas is created hidden — toggling first left it display:none forever
+     and the stage showed as a dark, empty box. */
+  if (grand){ stopMainLoop(); ensureGrandBuilt(); }
+  if (G) G.renderer.domElement.style.display = grand ? "none" : "";
+  if (GG) GG.renderer.domElement.style.display = grand ? "" : "none";
+  $("#ggBar").classList.toggle("hidden", !grand);
+  if (grand){
+    onGrandResize();
+    startGrandLoop();
+    syncGGChrome();
+  } else {
+    stopGrandLoop();
+    ggSel.classList.add("hidden");
+    $("#gJoy").classList.remove("hidden");
+    $("#gHint").textContent = "Joystick to walk · drag to look around · tap a framed card to inspect it up close · walk through the door by the entrance to step into the Grand Gallery";
+    if (G && gExhibits.length){ onGalleryResize(); startGalleryLoop(); refreshGalleryHud(); }
+  }
+  renderGrandList();
+}
+function teleportTo(z){
+  if (gTeleporting || gZone === z || filter !== "gallery") return;
+  gTeleporting = true;
+  const fade = $("#gFade");
+  const swap = () => {
+    if (z === "grand"){
+      const pending = ggPendingSelect;
+      ggPendingSelect = -1;
+      if (pending < 0) setGGMode("walk");
+      setZone("grand");
+      if (pending >= 0 && HANGINGS[pending]){
+        setGGMode("edit");
+        if (ggWall !== HANGINGS[pending].wall) setGGWall(HANGINGS[pending].wall);
+        selectHang(pending);
+      } else if (GG && GG.built){
+        ggStops = buildGrandStops(); ggView = 0; ggNear = -1; ggLastStop = -1;
+        ggGlideTo(ggStops[0].pos, ggStops[0].yaw, ggStops[0].pitch, true);
+        refreshGrandHud();
+      }
+      toast("The Grand Gallery — rooms and corridors, yours to fill");
+    } else {
+      setZone("main");
+      if (gStops.length){ gView = 0; glideTo(gStops[0].pos, gStops[0].yaw, gStops[0].pitch, true); refreshGalleryHud(); }
+      toast("Back in the Gallery");
+    }
+    gTeleporting = false;
+  };
+  if (REDUCED){ swap(); return; }
+  fade.classList.add("on");
+  setTimeout(() => { swap(); fade.classList.remove("on"); }, 320);
 }
 
 function buildGalleryWorld(){
@@ -1240,6 +1687,19 @@ function titleTexture(){
     x.textAlign = "left";
   });
 }
+function doorSignTexture(){
+  return canvasTex(512, 128, (x, w, h) => {
+    x.fillStyle = "#171208"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#c9a24a"; x.lineWidth = 4; x.strokeRect(8, 8, w - 16, h - 16);
+    x.fillStyle = "#e8cf8f"; x.textAlign = "center";
+    x.font = "700 46px 'Barlow Condensed', sans-serif";
+    x.fillText("THE GRAND GALLERY", w / 2, 60);
+    x.fillStyle = "rgba(232,207,143,.78)";
+    x.font = "600 25px 'IBM Plex Mono', monospace";
+    x.fillText("THROUGH THIS DOOR →", w / 2, 98);
+    x.textAlign = "left";
+  });
+}
 function noScanTexture(rec){
   return canvasTex(256, 360, (x, w, h) => {
     x.fillStyle = "#191922"; x.fillRect(0, 0, w, h);
@@ -1266,18 +1726,19 @@ function loadCardTexture(rec, mat){
 
 /* ---------- the hall ---------- */
 function buildHall(L){
+  const T = ROOM_THEMES[GALLERY_PREFS.theme] || ROOM_THEMES.classic;
   const grp = new THREE.Group();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x38333f, roughness: 0.95 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e1a26, roughness: 0.8 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: T.wall, roughness: 0.95 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: T.trim, roughness: 0.8 });
   const ft = floorTexture(); ft.repeat.set(2, Math.max(2, Math.round(L / 3)));
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 0.4, L),
-    new THREE.MeshStandardMaterial({ map: ft, roughness: 0.5, metalness: 0.1 }));
+    new THREE.MeshStandardMaterial({ map: ft, color: T.floor, roughness: 0.5, metalness: 0.1 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, L / 2); grp.add(floor);
   const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.1, Math.max(2, L - 1.4)),
-    new THREE.MeshStandardMaterial({ color: 0x5d1f24, roughness: 1 }));
+    new THREE.MeshStandardMaterial({ color: T.carpet, roughness: 1 }));
   carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.012, L / 2); grp.add(carpet);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 0.4, L),
-    new THREE.MeshStandardMaterial({ color: 0x17161d, roughness: 1 }));
+    new THREE.MeshStandardMaterial({ color: T.ceil, roughness: 1 }));
   ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3.3, L / 2); grp.add(ceil);
   [-1, 1].forEach(s => {
     const w = new THREE.Mesh(new THREE.PlaneGeometry(L, 3.3), wallMat);
@@ -1294,17 +1755,17 @@ function buildHall(L){
   back.position.set(0, 1.65, 0); grp.add(back);
   const front = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 0.4, 3.3), wallMat);
   front.rotation.y = Math.PI; front.position.set(0, 1.65, L); grp.add(front);
-  const panelMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe9c4, emissiveIntensity: 1.7 });
+  const panelMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: T.panel, emissiveIntensity: GALLERY_PREFS.spots ? 1.7 : 0.35 });
   const spacing = Math.max(4.2, L / 9);
   for (let z = 2.4; z < L - 0.5; z += spacing){
     const p = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), panelMat);
     p.rotation.x = Math.PI / 2; p.position.set(0, 3.29, z); grp.add(p);
-    const li = new THREE.PointLight(0xffd9a0, 26, 13, 1.9);
+    const li = new THREE.PointLight(T.light, GALLERY_PREFS.spots ? T.lightI : Math.round(T.lightI * 0.2), 13, 1.9);
     li.position.set(0, 2.9, z); grp.add(li);
   }
-  grp.add(new THREE.HemisphereLight(0xfff2df, 0x1a1410, 0.95));
-  grp.add(new THREE.AmbientLight(0xffe8cc, 0.3));
-  const benchMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.6 });
+  grp.add(new THREE.HemisphereLight(T.hemiSky, T.hemiGnd, T.hemi));
+  grp.add(new THREE.AmbientLight(T.ambC, T.amb));
+  const benchMat = new THREE.MeshStandardMaterial({ color: T.bench, roughness: 0.6 });
   for (let z = 6.5; z < L - 2.5; z += 9){
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 2.2), benchMat);
     b.position.set(0, 0.48, z); grp.add(b);
@@ -1318,18 +1779,22 @@ function buildHall(L){
 function makeExhibitMesh(e, idx, side, z, mats){
   const s = exhibitSize(e);
   const grp = new THREE.Group();
-  const back = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, s.h + 0.2, 0.07), mats.frame);
-  grp.add(back);
-  const trim = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.08, s.h + 0.08), mats.gold);
-  trim.position.z = 0.036; grp.add(trim);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.03, s.h + 0.03), mats.board);
+  const noFrame = GALLERY_PREFS.frame === "none";
+  if (!noFrame){
+    const back = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, s.h + 0.2, 0.07), mats.frame);
+    grp.add(back);
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.08, s.h + 0.08), mats.gold);
+    trim.position.z = 0.036; grp.add(trim);
+  }
+  const bare = noFrame || GALLERY_PREFS.mat === "none";
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(bare ? s.w : s.w + 0.03, bare ? s.h : s.h + 0.03), mats.board);
   board.position.z = 0.04; grp.add(board);
   const n = e.ids.length;
   e.ids.forEach((id, j) => {
     const rec = cardEls[id];
     const cm = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.42, metalness: 0.05 });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), cm);
-    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + 0.04) : 0, 0, 0.048);
+    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0, 0, 0.048);
     plane.userData.ex = idx;
     grp.add(plane); G.pick.push(plane);
     loadCardTexture(rec, cm);
@@ -1344,25 +1809,27 @@ function makeExhibitMesh(e, idx, side, z, mats){
 }
 function buildExhibits(ex){
   if (G.scene) disposeScene(G.scene);
+  const theme = ROOM_THEMES[GALLERY_PREFS.theme] || ROOM_THEMES.classic;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0c12);
-  scene.fog = new THREE.Fog(0x0b0c12, 20, 58);
+  scene.background = new THREE.Color(theme.bg);
+  scene.fog = new THREE.Fog(theme.bg, 24, 78);
   G.scene = scene; G.pick = [];
   const half = Math.ceil(ex.length / 2);
   const left = ex.slice(0, half), right = ex.slice(half);
   const lay = items => {
-    let cur = 2.8;
-    const zs = items.map(e => { const w = exhibitSize(e).w; const z = cur + w / 2; cur += w + 0.9; return z; });
-    return { zs, len: cur + 2.0 };
+    let cur = 3.8;
+    const zs = items.map(e => { const w = exhibitSize(e).w; const z = cur + w / 2; cur += w + 1.7; return z; });
+    return { zs, len: cur + 3.2 };
   };
   const LL = lay(left), LR = lay(right);
-  const L = Math.max(LL.len, LR.len, 9.5);
+  const L = Math.max(LL.len, LR.len, 15);
   G.hallL = L;
   scene.add(buildHall(L));
+  const fst = FRAME_STYLES[GALLERY_PREFS.frame] || FRAME_STYLES.gold;
   const mats = {
-    frame: new THREE.MeshStandardMaterial({ color: 0x2b1d12, roughness: 0.5, metalness: 0.15 }),
-    gold: new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.32, metalness: 0.85 }),
-    board: new THREE.MeshStandardMaterial({ color: 0xf3eee2, roughness: 0.9 })
+    frame: new THREE.MeshStandardMaterial({ color: fst.back, roughness: 0.5, metalness: 0.15 }),
+    gold: new THREE.MeshStandardMaterial({ color: fst.trim, roughness: fst.rough, metalness: fst.metal }),
+    board: new THREE.MeshStandardMaterial({ color: MAT_COLORS[GALLERY_PREFS.mat] || MAT_COLORS.cream, roughness: 0.9 })
   };
   const placed = new Array(ex.length);
   left.forEach((e, i) => { placed[i] = { side: -1, z: LL.zs[i] + (L - LL.len) / 2 }; });
@@ -1388,11 +1855,39 @@ function buildExhibits(ex){
     new THREE.MeshStandardMaterial({ map: titleTexture(), roughness: 0.9 }));
   title.position.set(0, 1.85, 0.06);
   scene.add(title);
+  /* the door to the Grand Gallery — on the entrance wall, right of the title.
+     Tapping it (or the "Enter" button at its viewpoint) opens the second hall. */
+  const door = new THREE.Group();
+  const dFrameMat = new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: 0.55 });
+  const dLeafMat = new THREE.MeshStandardMaterial({ color: 0x4a2e17, roughness: 0.6 });
+  const dBrassMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.3, metalness: 0.85 });
+  const dFrame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 2.56, 0.1), dFrameMat);
+  dFrame.userData.door = true; door.add(dFrame); G.pick.push(dFrame);
+  [-0.31, 0.31].forEach(dx => {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.4, 0.06), dLeafMat);
+    leaf.position.set(dx, -0.02, 0.06); leaf.userData.door = true; door.add(leaf); G.pick.push(leaf);
+    [0.55, -0.62].forEach(dy => {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.92, 0.02), dFrameMat);
+      panel.position.set(dx, dy, 0.1); door.add(panel);
+    });
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), dBrassMat);
+    knob.position.set(dx + (dx > 0 ? -0.2 : 0.2), -0.02, 0.13); door.add(knob);
+  });
+  const dSign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42),
+    new THREE.MeshStandardMaterial({ map: doorSignTexture(), roughness: 0.85 }));
+  dSign.position.set(0, 1.52, 0.06); dSign.userData.door = true; door.add(dSign); G.pick.push(dSign);
+  const dGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffd9a0, emissiveIntensity: 1.6 }));
+  dGlow.position.set(0, 1.31, 0.06); door.add(dGlow);
+  door.position.set(2.62, 1.28, 0.02);
+  scene.add(door);
   /* viewpoints: entrance → left wall in order → mural → right wall in order */
   const stops = [{ pos: new THREE.Vector3(0, EYE, 1.5), yaw: Math.PI, pitch: 0, ex: -1,
                    label: "Entrance", sub: ex.length + (ex.length === 1 ? " piece" : " pieces") + " on the walls" }];
+  stops.push({ pos: new THREE.Vector3(1.15, EYE, 2.9), yaw: -0.48, pitch: -0.02, ex: -3,
+               label: "The Grand Gallery", sub: "Through the door — walls you arrange yourself" });
   const stopFor = (e, idx) => ({
-    pos: new THREE.Vector3(e.side < 0 ? -1.12 : 1.12, EYE, e.z),
+    pos: new THREE.Vector3(e.side < 0 ? -1.7 : 1.7, EYE, e.z),
     yaw: e.side < 0 ? Math.PI / 2 : -Math.PI / 2, pitch: -0.02, ex: idx,
     label: exhibitName(e), sub: exhibitSub(e)
   });
@@ -1427,23 +1922,23 @@ function goToStop(i, instant){
 function openExhibit(idx){
   const e = gExhibits[idx];
   if (!e) return;
-  if (e.group) openPieceLightbox(e.group);
-  else openLightbox(cardEls[e.ids[0]]);
+  openInspect(e);
 }
 function refreshGalleryHud(){
   if (!gStops.length) return;
-  let label, sub, exIdx = -1;
-  if (gNear >= 0 && gExhibits[gNear]){ label = exhibitName(gExhibits[gNear]); sub = exhibitSub(gExhibits[gNear]); exIdx = gNear; }
+  let label, sub;
+  if (gNear >= 0 && gExhibits[gNear]){ label = exhibitName(gExhibits[gNear]); sub = exhibitSub(gExhibits[gNear]); }
   else {
     const s = gStops[gView];
     if (!s) return;
-    label = s.label; sub = s.sub || ""; exIdx = s.ex;
+    label = s.label; sub = s.sub || "";
   }
+  /* No Inspect button: tapping the framed piece itself pops it out, right
+     inside the stage (see galleryTap). The door works the same way — tap it
+     or walk through it. The HUD only names where you're standing. */
   gNow.textContent = "";
   gNow.appendChild(document.createTextNode(label || ""));
   if (sub){ const sm = document.createElement("small"); sm.textContent = sub; gNow.appendChild(sm); }
-  gViewBtn.classList.toggle("hidden", exIdx < 0);
-  gViewBtn.dataset.ex = exIdx >= 0 ? String(exIdx) : "";
 }
 function galleryTick(dt){
   if (gGlide){
@@ -1453,17 +1948,21 @@ function galleryTick(dt){
     G.yaw = gGlide.fy + (gGlide.ty - gGlide.fy) * e;
     G.pitch = gGlide.fq + (gGlide.tq - gGlide.fq) * e;
     if (k >= 1) gGlide = null;
-  } else {
+  } else if (gFocus === "main") {
     let mx = 0, mz = 0;
     if (gKeys.fwd) mz += 1;
     if (gKeys.back) mz -= 1;
     if (gKeys.left) mx -= 1;
     if (gKeys.right) mx += 1;
+    if (gJoyVec.x || gJoyVec.y){ mx += gJoyVec.x; mz += gJoyVec.y; }
     if (mx || mz){
-      const s = 2.7 * dt, sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
-      G.pos.x += (-sy * mz + cy * mx) * s;
-      G.pos.z += (-cy * mz - sy * mx) * s;
-      G.pos.x = Math.max(-2.45, Math.min(2.45, G.pos.x));
+      const len = Math.hypot(mx, mz) || 1;
+      const cl = Math.min(1, len);           // analog: a gentle push walks slowly
+      const nx = mx / len, nz = mz / len;
+      const s = 2.7 * dt * cl, sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
+      G.pos.x += (-sy * nz + cy * nx) * s;
+      G.pos.z += (-cy * nz - sy * nx) * s;
+      G.pos.x = Math.max(-(WALL_X - 0.7), Math.min(WALL_X - 0.7, G.pos.x));
       G.pos.z = Math.max(0.5, Math.min(G.hallL - 0.5, G.pos.z));
     }
   }
@@ -1480,6 +1979,8 @@ function galleryTick(dt){
   });
   if (near !== gNear){ gNear = near; refreshGalleryHud(); }
   else if (best !== gLastStop){ gLastStop = best; refreshGalleryHud(); }
+  /* walk straight into the door and you're through it — no button, no menu */
+  if (!gGlide && !gTeleporting && G.pos.z < 1.05 && Math.abs(G.pos.x - 2.62) < 0.8) teleportTo("grand");
 }
 function startGalleryLoop(){
   if (!G || G.running) return;
@@ -1496,10 +1997,11 @@ function startGalleryLoop(){
   G.raf = requestAnimationFrame(step);
 }
 
-/* ---------- gallery input: drag-look, tap-to-approach, pad, keys ---------- */
+/* ---------- gallery input: drag-look, tap-to-approach, joystick, keys ---------- */
 function attachGalleryInput(cv){
   let drag = null;
   cv.addEventListener("pointerdown", e => {
+    gFocus = "main";
     drag = { lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 };
     if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err){} }
   });
@@ -1510,8 +2012,8 @@ function attachGalleryInput(cv){
     drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.moved > 6){
       gGlide = null;
-      G.yaw += dx * 0.0032;
-      G.pitch = Math.max(-0.62, Math.min(0.62, G.pitch + dy * 0.0028));
+      G.yaw -= dx * 0.0032;
+      G.pitch = Math.max(-0.62, Math.min(0.62, G.pitch - dy * 0.0028));
     }
   });
   cv.addEventListener("pointerup", e => {
@@ -1529,44 +2031,1367 @@ function galleryTap(e){
   rc.setFromCamera(nd, G.camera);
   const hit = rc.intersectObjects(G.pick, false)[0];
   if (!hit) return;
+  if (hit.object.userData.door){ teleportTo("grand"); return; }
   const idx = hit.object.userData.ex, ex = gExhibits[idx];
   if (!ex) return;
-  if (idx === gNear) openExhibit(idx);
-  else if (typeof ex.stopIndex === "number") goToStop(ex.stopIndex);
+  /* One tap on the frame itself pops the piece out — no walking up first,
+     no Inspect button. */
+  openExhibit(idx);
 }
-$("#gPrev").addEventListener("click", () => goToStop(gView - 1));
-$("#gNext").addEventListener("click", () => goToStop(gView + 1));
-gViewBtn.addEventListener("click", () => {
-  const i = parseInt(gViewBtn.dataset.ex || "-1", 10);
-  if (i >= 0) openExhibit(i);
-});
-document.querySelectorAll(".g-pad button").forEach(b => {
-  const dir = b.dataset.move;
-  const on = e => { e.preventDefault(); gGlide = null; gKeys[dir] = true; b.classList.add("on"); };
-  const off = () => { gKeys[dir] = false; b.classList.remove("on"); };
-  b.addEventListener("pointerdown", on);
-  b.addEventListener("pointerup", off);
-  b.addEventListener("pointercancel", off);
-  b.addEventListener("pointerleave", off);
-  b.addEventListener("contextmenu", e => e.preventDefault());
-});
+$("#gPrev").addEventListener("click", () => { if (gZone === "grand") goToGGStop(ggView - 1); else goToStop(gView - 1); });
+$("#gNext").addEventListener("click", () => { if (gZone === "grand") goToGGStop(ggView + 1); else goToStop(gView + 1); });
+/* ---------- walk joystick (replaces the old D-pad) ----------
+   Fixed-base analog stick, bottom left. Push it in any direction to walk
+   that way relative to where you're facing — diagonals included — and push
+   further to walk faster. Release and it springs back to center and stops.
+   Uses its own pointer capture, so you can hold the stick with one thumb
+   and drag-to-look on the hall with the other at the same time. */
+(function initJoystick(){
+  const wrap = $("#gJoy"), base = $("#gJoyBase"), knob = $("#gJoyKnob");
+  if (!wrap || !base || !knob) return;
+  let pid = null;
+  const R = 34;          // max knob travel in px from center
+  const DEAD = 0.14;     // dead zone so a resting thumb doesn't drift
+  function setKnob(dx, dy){
+    knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+  }
+  function reset(){
+    pid = null;
+    gJoyVec.x = 0; gJoyVec.y = 0;
+    wrap.classList.remove("is-active");
+    setKnob(0, 0);
+  }
+  function update(e){
+    const r = base.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy);
+    if (d > R){ dx = dx / d * R; dy = dy / d * R; }
+    setKnob(dx, dy);
+    let nx = dx / R, ny = -dy / R;   // screen-up = walk forward
+    const mag = Math.hypot(nx, ny);
+    if (mag < DEAD){ gJoyVec.x = 0; gJoyVec.y = 0; return; }
+    const scaled = Math.min(1, (mag - DEAD) / (1 - DEAD));
+    gJoyVec.x = (nx / (mag || 1)) * scaled;
+    gJoyVec.y = (ny / (mag || 1)) * scaled;
+  }
+  base.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    pid = e.pointerId;
+    gGlide = null;
+    wrap.classList.add("is-active");
+    if (base.setPointerCapture) { try { base.setPointerCapture(e.pointerId); } catch (err){} }
+    update(e);
+  });
+  base.addEventListener("pointermove", e => { if (pid !== null && e.pointerId === pid) update(e); });
+  base.addEventListener("pointerup", e => { if (e.pointerId === pid) reset(); });
+  base.addEventListener("pointercancel", e => { if (e.pointerId === pid) reset(); });
+  base.addEventListener("contextmenu", e => e.preventDefault());
+  window.addEventListener("blur", reset);
+})();
 const KEYMAP = { KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back",
                  KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" };
 document.addEventListener("keydown", e => {
   if (filter !== "gallery") return;
+  if (gStage.classList.contains("inspecting")) return;   // Inspect is up: don't walk the hall behind it
   const tag = (e.target && e.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   const dir = KEYMAP[e.code];
   if (!dir) return;
   e.preventDefault();
-  gGlide = null;
-  gKeys[dir] = true;
+  if (gZone === "grand" && ggMode === "walk"){ ggGlide = null; ggKeys[dir] = true; }
+  else { gGlide = null; gKeys[dir] = true; }
 });
 document.addEventListener("keyup", e => {
   const dir = KEYMAP[e.code];
-  if (dir) gKeys[dir] = false;
+  if (dir){ gKeys[dir] = false; ggKeys[dir] = false; }
 });
 window.addEventListener("resize", () => { if (G && filter === "gallery") onGalleryResize(); });
+
+/* ---------- customize sheet wiring ---------- */
+const custScrim = $("#custScrim");
+$("#gCustBtn").addEventListener("click", () => { syncCustUI(); custScrim.classList.add("open"); });
+function cssHex(n){ return "#" + n.toString(16).padStart(6, "0"); }
+function syncCustUI(){
+  $("#themeSwatches").innerHTML = Object.keys(ROOM_THEMES).map(k => {
+    const t = ROOM_THEMES[k];
+    return `<button class="swatch" data-theme="${k}" aria-pressed="${GALLERY_PREFS.theme === k ? "true" : "false"}">` +
+      `<span class="swdots"><i style="background:${cssHex(t.wall)}"></i><i style="background:${cssHex(t.carpet)}"></i><i style="background:${cssHex(t.trim)}"></i></span>${t.name}</button>`;
+  }).join("");
+  const syncSeg = (id, val) => document.querySelectorAll("#" + id + " button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.v === val ? "true" : "false"));
+  syncSeg("frameSeg", GALLERY_PREFS.frame);
+  syncSeg("matSeg", GALLERY_PREFS.mat);
+  syncSeg("sizeSeg", GALLERY_PREFS.size);
+  syncSeg("spotSeg", GALLERY_PREFS.spots ? "on" : "off");
+}
+function applyGalleryPrefs(){
+  saveState();
+  if (G && gExhibits.length){
+    const v = gView;
+    buildExhibits(gExhibits);
+    if (gStops.length) goToStop(Math.min(v, gStops.length - 1), true);
+    onGalleryResize();
+    if (gZone === "main") startGalleryLoop();
+  }
+  if (GG && GG.built){
+    const gv = ggView;
+    buildGrandScene();
+    if (ggMode === "walk" && ggStops.length) goToGGStop(Math.min(gv, ggStops.length - 1), true);
+    onGrandResize();
+    if (gZone === "grand") startGrandLoop();
+  }
+}
+$("#themeSwatches").addEventListener("click", e => {
+  const b = e.target.closest("[data-theme]");
+  if (!b || !ROOM_THEMES[b.dataset.theme]) return;
+  GALLERY_PREFS.theme = b.dataset.theme;
+  syncCustUI(); applyGalleryPrefs();
+});
+[["frameSeg", "frame"], ["matSeg", "mat"], ["sizeSeg", "size"]].forEach(([id, key]) => {
+  document.getElementById(id).addEventListener("click", e => {
+    const b = e.target.closest("[data-v]");
+    if (!b) return;
+    GALLERY_PREFS[key] = b.dataset.v;
+    syncCustUI(); applyGalleryPrefs();
+  });
+});
+$("#spotSeg").addEventListener("click", e => {
+  const b = e.target.closest("[data-v]");
+  if (!b) return;
+  GALLERY_PREFS.spots = b.dataset.v === "on";
+  syncCustUI(); applyGalleryPrefs();
+});
+
+/* ============ THE GRAND GALLERY — through the door: a museum of rooms & corridors ============
+   One experience with the main hall: same stage, and walking through the
+   door teleports you here (see teleportTo). This is NOT a bigger rectangle —
+   it's a museum layout: a columned atrium with four wings (North Gallery,
+   East Wing, South Gallery, West Wing) reached through open archways and
+   short corridors, no doors between rooms. The architecture is fixed and
+   grand — ivory walls, marble floors, skylights — deliberately unlike the
+   main hall, whatever room theme that hall wears. The walls start EMPTY:
+   you pick the room and wall segment, pick any owned card (every copy is a
+   separate piece, so four copies of one SE can hang as a 2×2), pick a size,
+   then drag the piece along its wall into place. A completed connected-art
+   group hangs as ONE joined piece. Two modes: Arrange (camera faces the
+   chosen wall, tap + drag pieces) and Walk (first-person, same joystick /
+   drag-look / tap-to-approach controls as the main hall). Hangings save
+   with the collection — see saveState / restoreSaved. */
+const ggEmpty = $("#ggEmpty");
+const ggNow = $("#gNow"), ggSel = $("#ggSel");
+const ggRows = $("#ggRows"), ggListCount = $("#ggListCount"), ggListWrap = $("#ggListWrap");
+let HANGINGS = [];   // {ids:[cardId,...], wall:MUSEUM_WALLS key, u:0..1 along the wall, y:center height m, size:'small'|'medium'|'large'}
+const HANG_SIZE = { small: 0.62, medium: 1, large: 1.6 };
+const GG_H = 4.6, GG_EYE = 1.62;
+/* Hangable wall segments. axis "x": the wall runs along x at z=fixed.
+   axis "z": it runs along z at x=fixed. nSign: direction the wall faces
+   (into its room). from/to: the segment's extent along its axis. */
+const MUSEUM_WALLS = {
+  "A-NW": { name: "Atrium · North-West", room: "atrium", axis: "x", fixed: -5, from: -7, to: -1.7, nSign: 1 },
+  "A-NE": { name: "Atrium · North-East", room: "atrium", axis: "x", fixed: -5, from: 1.7, to: 7, nSign: 1 },
+  "A-SW": { name: "Atrium · South-West", room: "atrium", axis: "x", fixed: 5, from: -7, to: -1.7, nSign: -1 },
+  "A-SE": { name: "Atrium · South-East", room: "atrium", axis: "x", fixed: 5, from: 1.7, to: 7, nSign: -1 },
+  "A-WN": { name: "Atrium · West-North", room: "atrium", axis: "z", fixed: -7, from: -5, to: -1.7, nSign: 1 },
+  "A-WS": { name: "Atrium · West-South", room: "atrium", axis: "z", fixed: -7, from: 1.7, to: 5, nSign: 1 },
+  "A-EN": { name: "Atrium · East-North", room: "atrium", axis: "z", fixed: 7, from: -5, to: -1.7, nSign: -1 },
+  "A-ES": { name: "Atrium · East-South", room: "atrium", axis: "z", fixed: 7, from: 1.7, to: 5, nSign: -1 },
+  "N-N":  { name: "North Gallery · Far wall", room: "north", axis: "x", fixed: -14, from: -6, to: 6, nSign: 1 },
+  "N-SW": { name: "North Gallery · South-West", room: "north", axis: "x", fixed: -7, from: -6, to: -1.7, nSign: -1 },
+  "N-SE": { name: "North Gallery · South-East", room: "north", axis: "x", fixed: -7, from: 1.7, to: 6, nSign: -1 },
+  "N-W":  { name: "North Gallery · West wall", room: "north", axis: "z", fixed: -6, from: -14, to: -7, nSign: 1 },
+  "N-E":  { name: "North Gallery · East wall", room: "north", axis: "z", fixed: 6, from: -14, to: -7, nSign: -1 },
+  "S-S":  { name: "South Gallery · Far wall", room: "south", axis: "x", fixed: 14, from: -6, to: 6, nSign: -1 },
+  "S-NW": { name: "South Gallery · North-West", room: "south", axis: "x", fixed: 7, from: -6, to: -1.7, nSign: 1 },
+  "S-NE": { name: "South Gallery · North-East", room: "south", axis: "x", fixed: 7, from: 1.7, to: 6, nSign: 1 },
+  "S-W":  { name: "South Gallery · West wall", room: "south", axis: "z", fixed: -6, from: 7, to: 14, nSign: 1 },
+  "S-E":  { name: "South Gallery · East wall", room: "south", axis: "z", fixed: 6, from: 7, to: 14, nSign: -1 },
+  "E-E":  { name: "East Wing · Far wall", room: "east", axis: "z", fixed: 17, from: -5, to: 5, nSign: -1 },
+  "E-WN": { name: "East Wing · West-North", room: "east", axis: "z", fixed: 9, from: -5, to: -1.7, nSign: 1 },
+  "E-WS": { name: "East Wing · West-South", room: "east", axis: "z", fixed: 9, from: 1.7, to: 5, nSign: 1 },
+  "E-N":  { name: "East Wing · North wall", room: "east", axis: "x", fixed: -5, from: 9, to: 17, nSign: 1 },
+  "E-S":  { name: "East Wing · South wall", room: "east", axis: "x", fixed: 5, from: 9, to: 17, nSign: -1 },
+  "W-W":  { name: "West Wing · Far wall", room: "west", axis: "z", fixed: -17, from: -5, to: 5, nSign: 1 },
+  "W-EN": { name: "West Wing · East-North", room: "west", axis: "z", fixed: -9, from: -5, to: -1.7, nSign: -1 },
+  "W-ES": { name: "West Wing · East-South", room: "west", axis: "z", fixed: -9, from: 1.7, to: 5, nSign: -1 },
+  "W-N":  { name: "West Wing · North wall", room: "west", axis: "x", fixed: -5, from: -17, to: -9, nSign: 1 },
+  "W-S":  { name: "West Wing · South wall", room: "west", axis: "x", fixed: 5, from: -17, to: -9, nSign: -1 }
+};
+const GG_ROOMS = {
+  atrium: { x1: -7, z1: -5, x2: 7, z2: 5 },
+  north:  { x1: -6, z1: -14, x2: 6, z2: -7 },
+  south:  { x1: -6, z1: 7, x2: 6, z2: 14 },
+  east:   { x1: 9, z1: -5, x2: 17, z2: 5 },
+  west:   { x1: -17, z1: -5, x2: -9, z2: 5 }
+};
+/* Walkable ground = the five rooms plus the four corridors between them. */
+const GG_WALK = [
+  GG_ROOMS.atrium, GG_ROOMS.north, GG_ROOMS.south, GG_ROOMS.east, GG_ROOMS.west,
+  { x1: -1.5, z1: -7, x2: 1.5, z2: -5 }, { x1: -1.5, z1: 5, x2: 1.5, z2: 7 },
+  { x1: 7, z1: -1.5, x2: 9, z2: 1.5 }, { x1: -9, z1: -1.5, x2: -7, z2: 1.5 }
+];
+/* Furniture you can't walk through: atrium columns + benches. */
+const GG_BLOCKS = [
+  { x: 4.6, z: 3.1, hw: 0.62, hd: 0.62 }, { x: -4.6, z: 3.1, hw: 0.62, hd: 0.62 },
+  { x: 4.6, z: -3.1, hw: 0.62, hd: 0.62 }, { x: -4.6, z: -3.1, hw: 0.62, hd: 0.62 },
+  { x: 3.4, z: 0, hw: 0.55, hd: 1.3 }, { x: -3.4, z: 0, hw: 0.55, hd: 1.3 },
+  { x: 0, z: -10.5, hw: 1.3, hd: 0.55 }, { x: 0, z: 10.5, hw: 1.3, hd: 0.55 },
+  { x: 13, z: 0, hw: 0.55, hd: 1.3 }, { x: -13, z: 0, hw: 0.55, hd: 1.3 }
+];
+function ggWalkFree(x, z, m){
+  let inside = false;
+  for (const r of GG_WALK){
+    if (x >= r.x1 + m && x <= r.x2 - m && z >= r.z1 + m && z <= r.z2 - m){ inside = true; break; }
+  }
+  if (!inside) return false;
+  for (const b of GG_BLOCKS){
+    if (Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd) return false;
+  }
+  return true;
+}
+function ggClampWalk(x, z, m){
+  if (ggWalkFree(x, z, m)) return [x, z];
+  let best = null, bd = Infinity;
+  for (const r of GG_WALK){
+    const cx = Math.max(r.x1 + m, Math.min(r.x2 - m, x));
+    const cz = Math.max(r.z1 + m, Math.min(r.z2 - m, z));
+    const d = (cx - x) * (cx - x) + (cz - z) * (cz - z);
+    if (d < bd){ bd = d; best = [cx, cz]; }
+  }
+  return best || [x, z];
+}
+/* u along a wall segment, from a world coordinate along its axis (and back).
+   u always runs left→right as seen by a viewer facing the wall. */
+function wallCoordT(def, u){ return ((def.axis === "x") === (def.nSign > 0)) ? u : 1 - u; }
+function wallPoint(def, u){ return def.from + wallCoordT(def, u) * (def.to - def.from); }
+function uForCoord(def, c){
+  const s = (c - def.from) / (def.to - def.from);
+  return Math.max(0, Math.min(1, wallCoordT(def, s)));
+}
+/* Saved hangings from the old single-rectangle hall (walls "N"/"E"/"S"/"W")
+   land on the matching atrium segment, position preserved in world terms. */
+function migrateWallId(h){
+  if (h && MUSEUM_WALLS[h.wall]) return { wall: h.wall, u: Math.max(0, Math.min(1, parseFloat(h.u) || 0.5)) };
+  const u = Math.max(0, Math.min(1, parseFloat(h && h.u) || 0.5));
+  const pick = (c, negId, posId) => {
+    if (c < -1.7) return { wall: negId, u: uForCoord(MUSEUM_WALLS[negId], c) };
+    if (c > 1.7) return { wall: posId, u: uForCoord(MUSEUM_WALLS[posId], c) };
+    return c < 0 ? { wall: negId, u: 1 } : { wall: posId, u: 0 };
+  };
+  switch (h && h.wall){
+    case "N": return pick((u - 0.5) * 14, "A-NW", "A-NE");
+    case "S": return pick((0.5 - u) * 14, "A-SW", "A-SE");
+    case "E": return pick((u - 0.5) * 10, "A-EN", "A-ES");
+    case "W": return pick((0.5 - u) * 10, "A-WN", "A-WS");
+    default: return { wall: "A-NW", u: 0.5 };
+  }
+}
+let GG = null;               // three.js world for the grand hall
+let gFocus = "main";         // which hall the keyboard drives: "main" | "grand"
+let ggWall = "A-NW", ggMode = "edit", ggSelIdx = -1, ggDirty = true;
+let ggStops = [], ggView = 0, ggNear = -1, ggLastStop = -1, ggGlide = null, ggStopPoses = [];
+const ggKeys = { fwd:false, back:false, left:false, right:false };
+let hangEntriesCache = [];
+
+function hangExhibit(h){
+  const grp = h.ids.length > 1 ? (GROUP_OF[h.ids[0]] || null) : null;
+  const land = !!TIERS.find(t => t[0] === cardEls[h.ids[0]].tier)[6];
+  return { ids: h.ids, group: grp, land };
+}
+function hangSize(h){ return exhibitSizeK(hangExhibit(h), HANG_SIZE[h.size] || 1); }
+function hangName(h){
+  if (h.ids.length > 1 && GROUP_OF[h.ids[0]]) return GROUP_OF[h.ids[0]].title;
+  return cardEls[h.ids[0]].name;
+}
+function hangSub(h){ return exhibitSub(hangExhibit(h)); }
+function usedCopies(id){ return HANGINGS.reduce((a, h) => a + (h.ids.indexOf(id) >= 0 ? 1 : 0), 0); }
+/* Drop hangings whose cards are no longer owned (or whose copies are all
+   already on the walls) — runs on every collection change. */
+function pruneHangings(){
+  if (!HANGINGS.length) return;
+  const used = {};
+  const kept = HANGINGS.filter(h => {
+    if (!h.ids.every(id => cardEls[id] && (state.qty[id] || 0) > 0)) return false;
+    for (const id of h.ids){
+      used[id] = (used[id] || 0) + 1;
+      if (used[id] > (state.qty[id] || 0)) return false;
+    }
+    return true;
+  });
+  if (kept.length !== HANGINGS.length){ HANGINGS = kept; ggDirty = true; if (ggSelIdx >= kept.length) ggSelIdx = -1; }
+}
+function clampHang(h){
+  const def = MUSEUM_WALLS[h.wall] || MUSEUM_WALLS["A-NW"];
+  const s = hangSize(h), len = def.to - def.from;
+  const hu = Math.min(0.48, (s.w / 2 + 0.06) / len);
+  h.u = Math.max(hu, Math.min(1 - hu, h.u));
+  h.y = Math.max(s.h / 2 + 0.1, Math.min(GG_H - s.h / 2 - 0.06, h.y));
+}
+/* Wall geometry: u runs left→right as seen by a viewer facing the wall. */
+function wallTransform(wall, u, y){
+  const def = MUSEUM_WALLS[wall], off = 0.05, c = wallPoint(def, u);
+  if (def.axis === "x")
+    return { pos: new THREE.Vector3(c, y, def.fixed + def.nSign * off), rotY: def.nSign > 0 ? 0 : Math.PI };
+  return { pos: new THREE.Vector3(def.fixed + def.nSign * off, y, c), rotY: def.nSign > 0 ? Math.PI / 2 : -Math.PI / 2 };
+}
+function wallPlane(wall){
+  const def = MUSEUM_WALLS[wall];
+  if (def.axis === "x") return new THREE.Plane(new THREE.Vector3(0, 0, def.nSign), -def.nSign * def.fixed);
+  return new THREE.Plane(new THREE.Vector3(def.nSign, 0, 0), -def.nSign * def.fixed);
+}
+function pointToUY(wall, p){
+  const def = MUSEUM_WALLS[wall];
+  return { u: uForCoord(def, def.axis === "x" ? p.x : p.z), y: p.y };
+}
+function wallNormal(wall){
+  const def = MUSEUM_WALLS[wall];
+  return def.axis === "x" ? new THREE.Vector3(0, 0, def.nSign) : new THREE.Vector3(def.nSign, 0, 0);
+}
+function wallYaw(wall){   // camera yaw that faces the wall straight on
+  const def = MUSEUM_WALLS[wall];
+  if (def.axis === "x") return def.nSign > 0 ? 0 : Math.PI;
+  return def.nSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+}
+
+function ensureGrandBuilt(){
+  if (typeof THREE === "undefined") return;
+  try {
+    if (!GG) buildGrandWorld();
+    if (!GG.built || ggDirty) buildGrandScene();
+  } catch (err){}
+}
+function exitGrand(){
+  stopGrandLoop();
+}
+function stopGrandLoop(){
+  if (!GG) return;
+  GG.running = false;
+  if (GG.raf) cancelAnimationFrame(GG.raf);
+  GG.raf = 0;
+}
+
+function buildGrandWorld(){
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.domElement.style.display = gZone === "grand" ? "" : "none";
+  gStage.insertBefore(renderer.domElement, gStage.firstChild);
+  const camera = new THREE.PerspectiveCamera(58, 1.5, 0.1, 160);
+  camera.rotation.order = "YXZ";
+  GG = { renderer, camera, scene: null, hangGroup: null, pick: [], doorPick: [], built: false,
+         pos: new THREE.Vector3(0, GG_EYE, 3.9), yaw: 0, pitch: 0, raf: 0, running: false,
+         lookCur: new THREE.Vector3(0, 1.95, -5), camAnim: null };
+  attachGrandInput(renderer.domElement);
+  onGrandResize();
+}
+function onGrandResize(){
+  if (!GG) return;
+  const w = gStage.clientWidth, h = gStage.clientHeight;
+  if (!w || !h) return;
+  GG.renderer.setSize(w, h, false);
+  GG.camera.aspect = w / h;
+  GG.camera.updateProjectionMatrix();
+}
+function marbleTexture(){
+  const t = canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = "#d9d2bf"; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 42; i++){
+      x.strokeStyle = "rgba(118,110,94," + (0.05 + Math.random() * 0.1).toFixed(3) + ")";
+      x.lineWidth = 1 + Math.random() * 1.6;
+      x.beginPath();
+      let px = Math.random() * w, py = Math.random() * h;
+      x.moveTo(px, py);
+      for (let s = 0; s < 4; s++){ px += (Math.random() - 0.5) * 140; py += Math.random() * 74; x.lineTo(px, py); }
+      x.stroke();
+    }
+    x.strokeStyle = "rgba(74,64,48,.5)"; x.lineWidth = 4;
+    x.strokeRect(0, 0, w, h);
+    x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function returnSignTexture(){
+  return canvasTex(512, 128, (x, w, h) => {
+    x.fillStyle = "#171208"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#c9a24a"; x.lineWidth = 4; x.strokeRect(8, 8, w - 16, h - 16);
+    x.fillStyle = "#e8cf8f"; x.textAlign = "center";
+    x.font = "700 46px 'Barlow Condensed', sans-serif";
+    x.fillText("THE GALLERY", w / 2, 60);
+    x.fillStyle = "rgba(232,207,143,.78)";
+    x.font = "600 25px 'IBM Plex Mono', monospace";
+    x.fillText("← BACK THROUGH THIS DOOR", w / 2, 98);
+    x.textAlign = "left";
+  });
+}
+/* The museum: an atrium + four wings joined by corridors and open archways.
+   Fixed ivory-and-marble architecture — nothing like the main hall's room
+   themes — and every wall starts bare. */
+function buildGrandHall(){
+  const grp = new THREE.Group();
+  const H = GG_H;
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xe7dfcc, roughness: 0.94 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x392b1a, roughness: 0.6 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.32, metalness: 0.8 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.65 });
+  const ft = marbleTexture(); ft.repeat.set(9, 8);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(37, 31),
+    new THREE.MeshStandardMaterial({ map: ft, roughness: 0.32, metalness: 0.08 }));
+  floor.rotation.x = -Math.PI / 2; grp.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(37, 31),
+    new THREE.MeshStandardMaterial({ color: 0xf0e9d8, roughness: 1 }));
+  ceil.rotation.x = Math.PI / 2; ceil.position.y = H; grp.add(ceil);
+  /* one wall segment, built in a local frame (plane faces +z, trims proud) */
+  const mkSeg = (len, px, pz, rotY) => {
+    const w = new THREE.Group();
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), wallMat);
+    p.position.y = H / 2; w.add(p);
+    const wains = new THREE.Mesh(new THREE.BoxGeometry(len, 0.92, 0.07), trimMat);
+    wains.position.set(0, 0.46, 0.035); w.add(wains);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.09), goldMat);
+    rail.position.set(0, 0.95, 0.04); w.add(rail);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.1), trimMat);
+    crown.position.set(0, H - 0.18, 0.05); w.add(crown);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.06), trimMat);
+    base.position.set(0, 0.07, 0.03); w.add(base);
+    w.position.set(px, 0, pz); w.rotation.y = rotY;
+    grp.add(w);
+  };
+  const segsOf = (a, b, gaps) => {
+    const out = []; let cur = a;
+    (gaps || []).slice().sort((p, q) => p[0] - q[0]).forEach(g => {
+      if (g[0] > cur) out.push([cur, g[0]]);
+      cur = Math.max(cur, g[1]);
+    });
+    if (cur < b) out.push([cur, b]);
+    return out;
+  };
+  /* an open passage: pilasters, a capital band and a lintel — no door leaf,
+     you simply walk through into the next room */
+  const archAt = (axis, fixed, g0, g1, nSign) => {
+    const mid = (g0 + g1) / 2, span = (g1 - g0) + 0.56;
+    const mk = (bw, bh, bd, along, y, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(axis === "x" ? bw : bd, bh, axis === "x" ? bd : bw), mat);
+      if (axis === "x") m.position.set(along, y, fixed + nSign * 0.07);
+      else m.position.set(fixed + nSign * 0.07, y, along);
+      grp.add(m);
+    };
+    [g0 - 0.15, g1 + 0.15].forEach(edge => {
+      mk(0.3, 3.06, 0.2, edge, 1.53, trimMat);
+      mk(0.42, 0.14, 0.27, edge, 3.13, goldMat);
+      mk(0.42, 0.16, 0.27, edge, 0.08, trimMat);
+    });
+    mk(span, 0.52, 0.18, mid, 3.34, trimMat);
+    mk(span, 0.06, 0.2, mid, 3.05, goldMat);
+  };
+  const wallRun = (axis, fixed, a, b, gaps, nSign) => {
+    const rotY = axis === "x" ? (nSign > 0 ? 0 : Math.PI) : (nSign > 0 ? Math.PI / 2 : -Math.PI / 2);
+    segsOf(a, b, gaps).forEach(([s0, s1]) => {
+      const mid = (s0 + s1) / 2;
+      if (axis === "x") mkSeg(s1 - s0, mid, fixed, rotY);
+      else mkSeg(s1 - s0, fixed, mid, rotY);
+    });
+    (gaps || []).forEach(g => archAt(axis, fixed, g[0], g[1], nSign));
+  };
+  const ARCH = [[-1.5, 1.5]];
+  /* the atrium */
+  wallRun("x", -5, -7, 7, ARCH, 1);
+  wallRun("x", 5, -7, 7, ARCH, -1);
+  wallRun("z", -7, -5, 5, ARCH, 1);
+  wallRun("z", 7, -5, 5, ARCH, -1);
+  /* corridor sides */
+  wallRun("z", -1.5, -7, -5, null, 1);  wallRun("z", 1.5, -7, -5, null, -1);
+  wallRun("z", -1.5, 5, 7, null, 1);    wallRun("z", 1.5, 5, 7, null, -1);
+  wallRun("x", -1.5, 7, 9, null, 1);    wallRun("x", 1.5, 7, 9, null, -1);
+  wallRun("x", -1.5, -9, -7, null, 1);  wallRun("x", 1.5, -9, -7, null, -1);
+  /* north gallery */
+  wallRun("x", -14, -6, 6, null, 1);
+  wallRun("x", -7, -6, 6, ARCH, -1);
+  wallRun("z", -6, -14, -7, null, 1);
+  wallRun("z", 6, -14, -7, null, -1);
+  /* south gallery */
+  wallRun("x", 14, -6, 6, null, -1);
+  wallRun("x", 7, -6, 6, ARCH, 1);
+  wallRun("z", -6, 7, 14, null, 1);
+  wallRun("z", 6, 7, 14, null, -1);
+  /* east wing */
+  wallRun("z", 17, -5, 5, null, -1);
+  wallRun("z", 9, -5, 5, ARCH, 1);
+  wallRun("x", -5, 9, 17, null, 1);
+  wallRun("x", 5, 9, 17, null, -1);
+  /* west wing */
+  wallRun("z", -17, -5, 5, null, 1);
+  wallRun("z", -9, -5, 5, ARCH, -1);
+  wallRun("x", -5, -17, -9, null, 1);
+  wallRun("x", 5, -17, -9, null, -1);
+  /* skylights + light pools, one per room */
+  const skyMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfdf6e0, emissiveIntensity: 1.5 });
+  const skylight = (x, z, w, d, i, dist) => {
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.3, d + 0.3), goldMat);
+    frame.rotation.x = Math.PI / 2; frame.position.set(x, H - 0.012, z); grp.add(frame);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), skyMat);
+    p.rotation.x = Math.PI / 2; p.position.set(x, H - 0.03, z); grp.add(p);
+    const li = new THREE.PointLight(0xffe2b0, i, dist, 1.8);
+    li.position.set(x, H - 0.55, z); grp.add(li);
+  };
+  skylight(0, 0, 5.6, 4.4, 36, 21);
+  skylight(0, -10.5, 4.8, 3.6, 27, 18);
+  skylight(0, 10.5, 4.8, 3.6, 27, 18);
+  skylight(13, 0, 3.6, 4.8, 27, 18);
+  skylight(-13, 0, 3.6, 4.8, 27, 18);
+  grp.add(new THREE.HemisphereLight(0xfff4e0, 0x4a3d28, 0.85));
+  grp.add(new THREE.AmbientLight(0xffe9c4, 0.35));
+  /* atrium columns */
+  [[4.6, 3.1], [-4.6, 3.1], [4.6, -3.1], [-4.6, -3.1]].forEach(([cx, cz]) => {
+    const col = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.29, H - 0.55, 20), stoneMat);
+    shaft.position.y = (H - 0.55) / 2 + 0.27; col.add(shaft);
+    const baseB = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.27, 0.74), trimMat);
+    baseB.position.y = 0.135; col.add(baseB);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.22, 0.74), trimMat);
+    cap.position.y = H - 0.38; col.add(cap);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.07, 0.76), goldMat);
+    band.position.y = H - 0.53; col.add(band);
+    col.position.set(cx, 0, cz); grp.add(col);
+  });
+  /* benches (positions match GG_BLOCKS) */
+  const benchAt = (x, z, alongZ) => {
+    const b = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.55 : 2.2, 0.12, alongZ ? 2.2 : 0.55), trimMat);
+    top.position.y = 0.48; b.add(top);
+    [-0.85, 0.85].forEach(d => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.45 : 0.09, 0.42, alongZ ? 0.09 : 0.45), stoneMat);
+      leg.position.set(alongZ ? 0 : d, 0.21, alongZ ? d : 0); b.add(leg);
+    });
+    b.position.set(x, 0, z); grp.add(b);
+  };
+  benchAt(3.4, 0, true); benchAt(-3.4, 0, true);
+  benchAt(0, -10.5, false); benchAt(0, 10.5, false);
+  benchAt(13, 0, true); benchAt(-13, 0, true);
+  /* rugs: an atrium medallion, corridor runners, a rug per wing */
+  const rug = (geo, x, z, color) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z); grp.add(m);
+  };
+  rug(new THREE.CircleGeometry(2.7, 40), 0, 0, 0x571f26);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 2.88, 40),
+    new THREE.MeshStandardMaterial({ color: 0x8a6d2f, roughness: 0.8 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.013, 0); grp.add(ring);
+  rug(new THREE.PlaneGeometry(2.2, 2.1), 0, -6, 0x243447);
+  rug(new THREE.PlaneGeometry(2.2, 2.1), 0, 6, 0x243447);
+  rug(new THREE.PlaneGeometry(2.1, 2.2), 8, 0, 0x243447);
+  rug(new THREE.PlaneGeometry(2.1, 2.2), -8, 0, 0x243447);
+  rug(new THREE.PlaneGeometry(6.4, 4.2), 0, -10.5, 0x571f26);
+  rug(new THREE.PlaneGeometry(6.4, 4.2), 0, 10.5, 0x571f26);
+  rug(new THREE.PlaneGeometry(4.2, 6.4), 13, 0, 0x571f26);
+  rug(new THREE.PlaneGeometry(4.2, 6.4), -13, 0, 0x571f26);
+  /* room plaques — over the atrium archways and on each wing's far wall */
+  const plaqueTex = txt => canvasTex(512, 128, (x, w, h) => {
+    x.fillStyle = "#14121c"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#a07d2c"; x.lineWidth = 4; x.strokeRect(10, 10, w - 20, h - 20);
+    x.fillStyle = "#e8dcc0"; x.textAlign = "center";
+    x.font = "700 56px 'Barlow Condensed', sans-serif";
+    x.fillText(txt, w / 2, 84);
+    x.textAlign = "left";
+  });
+  const plaque = (txt, x, y, z, rotY) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.58),
+      new THREE.MeshStandardMaterial({ map: plaqueTex(txt), roughness: 0.9 }));
+    m.position.set(x, y, z); m.rotation.y = rotY; grp.add(m);
+  };
+  plaque("NORTH GALLERY", 0, 3.86, -5 + 0.07, 0);
+  plaque("SOUTH GALLERY", 0, 3.86, 5 - 0.07, Math.PI);
+  plaque("WEST WING", -7 + 0.07, 3.86, 0, Math.PI / 2);
+  plaque("EAST WING", 7 - 0.07, 3.86, 0, -Math.PI / 2);
+  plaque("NORTH GALLERY", 0, 3.72, -14 + 0.07, 0);
+  plaque("SOUTH GALLERY", 0, 3.72, 14 - 0.07, Math.PI);
+  plaque("EAST WING", 17 - 0.07, 3.72, 0, -Math.PI / 2);
+  plaque("WEST WING", -17 + 0.07, 3.72, 0, Math.PI / 2);
+  /* the way back: a door on the atrium's south-west wall segment. Walking
+     into it (or tapping it) teleports you back to the main hall. */
+  const door = new THREE.Group();
+  const dFrameMat = new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: 0.55 });
+  const dLeafMat = new THREE.MeshStandardMaterial({ color: 0x4a2e17, roughness: 0.6 });
+  const dBrassMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.3, metalness: 0.85 });
+  const dFrame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 2.56, 0.1), dFrameMat);
+  dFrame.userData.returnDoor = true; door.add(dFrame); GG.doorPick.push(dFrame);
+  [-0.31, 0.31].forEach(dx => {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.4, 0.06), dLeafMat);
+    leaf.position.set(dx, -0.02, 0.06); leaf.userData.returnDoor = true; door.add(leaf); GG.doorPick.push(leaf);
+    [0.55, -0.62].forEach(dy => {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.92, 0.02), dFrameMat);
+      panel.position.set(dx, dy, 0.1); door.add(panel);
+    });
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), dBrassMat);
+    knob.position.set(dx + (dx > 0 ? -0.2 : 0.2), -0.02, 0.13); door.add(knob);
+  });
+  const dSign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48),
+    new THREE.MeshStandardMaterial({ map: returnSignTexture(), roughness: 0.85 }));
+  dSign.position.set(0, 1.52, 0.06); dSign.userData.returnDoor = true; door.add(dSign); GG.doorPick.push(dSign);
+  const dGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffd9a0, emissiveIntensity: 1.6 }));
+  dGlow.position.set(0, 1.31, 0.06); door.add(dGlow);
+  door.position.set(-4.35, 1.28, 5 - 0.02);
+  door.rotation.y = Math.PI;
+  grp.add(door);
+  return grp;
+}
+function makeHangMesh(h, idx, mats){
+  const e = hangExhibit(h), s = hangSize(h);
+  const grp = new THREE.Group();
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.44, s.h + 0.44),
+    new THREE.MeshBasicMaterial({ color: 0xf06423 }));
+  halo.position.z = -0.05; halo.visible = idx === ggSelIdx; grp.add(halo);
+  grp.userData.halo = halo;
+  const noFrame = GALLERY_PREFS.frame === "none";
+  if (!noFrame){
+    const back = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, s.h + 0.2, 0.07), mats.frame);
+    grp.add(back);
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.08, s.h + 0.08), mats.gold);
+    trim.position.z = 0.036; grp.add(trim);
+  }
+  const bare = noFrame || GALLERY_PREFS.mat === "none";
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(bare ? s.w : s.w + 0.03, bare ? s.h : s.h + 0.03), mats.board);
+  board.position.z = 0.04; grp.add(board);
+  const n = e.ids.length;
+  e.ids.forEach((id, j) => {
+    const rec = cardEls[id];
+    const cm = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.42, metalness: 0.05 });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), cm);
+    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0, 0, 0.048);
+    plane.userData.hang = idx;
+    grp.add(plane); GG.pick.push(plane);
+    loadCardTexture(rec, cm);
+  });
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26),
+    new THREE.MeshStandardMaterial({ map: placardTexture(e), roughness: 0.85 }));
+  pl.position.set(s.w / 2 + 0.33, -0.32, 0.03);
+  grp.add(pl);
+  const t = wallTransform(h.wall, h.u, h.y);
+  grp.position.copy(t.pos); grp.rotation.y = t.rotY;
+  return grp;
+}
+function buildGrandHangings(){
+  if (!GG || !GG.hangGroup) return;
+  [...GG.hangGroup.children].forEach(c => { GG.hangGroup.remove(c); disposeScene(c); });
+  GG.pick = GG.doorPick ? GG.doorPick.slice() : [];
+  const fst = FRAME_STYLES[GALLERY_PREFS.frame] || FRAME_STYLES.gold;
+  const mats = {
+    frame: new THREE.MeshStandardMaterial({ color: fst.back, roughness: 0.5, metalness: 0.15 }),
+    gold: new THREE.MeshStandardMaterial({ color: fst.trim, roughness: fst.rough, metalness: fst.metal }),
+    board: new THREE.MeshStandardMaterial({ color: MAT_COLORS[GALLERY_PREFS.mat] || MAT_COLORS.cream, roughness: 0.9 })
+  };
+  HANGINGS.forEach((h, i) => GG.hangGroup.add(makeHangMesh(h, i, mats)));
+  if (ggSelIdx >= HANGINGS.length) ggSelIdx = -1;
+  updateHalos(); renderSelPanel();
+  if (ggMode === "walk") ggStops = buildGrandStops();
+  renderGrandList();
+}
+function buildGrandScene(){
+  if (GG.scene) disposeScene(GG.scene);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x171310);
+  scene.fog = new THREE.Fog(0x171310, 30, 115);
+  GG.scene = scene;
+  GG.doorPick = [];
+  scene.add(buildGrandHall());
+  GG.hangGroup = new THREE.Group();
+  scene.add(GG.hangGroup);
+  GG.built = true; ggDirty = false;
+  buildGrandHangings();
+  if (ggMode === "walk"){
+    ggStops = buildGrandStops(); ggView = 0; ggNear = -1; ggLastStop = -1; ggGlide = null;
+    GG.pos.copy(ggStops[0].pos); GG.yaw = ggStops[0].yaw; GG.pitch = ggStops[0].pitch;
+    GG.camera.position.copy(GG.pos); GG.camera.rotation.set(GG.pitch, GG.yaw, 0);
+  } else snapGrandCam(true);
+  refreshGrandHud();
+  syncGGChrome();
+}
+function buildGrandStops(){
+  ggStopPoses = [];
+  const stops = [{ pos: new THREE.Vector3(0, GG_EYE, 3.9), yaw: 0, pitch: 0, hang: -1,
+                   label: "The Atrium", sub: HANGINGS.length + (HANGINGS.length === 1 ? " piece" : " pieces") + " hung · four wings through the archways" },
+                 { pos: new THREE.Vector3(-4.35, GG_EYE, 3.3), yaw: Math.PI, pitch: 0, hang: -2, door: true,
+                   label: "The Gallery", sub: "Back through the door to the main hall" }];
+  HANGINGS.forEach((h, i) => {
+    const s = hangSize(h);
+    const t = wallTransform(h.wall, h.u, h.y);
+    const dist = Math.max(1.7, Math.min(4.6, s.w * 0.95 + 1.0));
+    let pos = null;
+    for (let d = dist; d >= 1.1; d -= 0.25){
+      const p = t.pos.clone().addScaledVector(wallNormal(h.wall), d);
+      p.y = GG_EYE;
+      if (ggWalkFree(p.x, p.z, 0.55)){ pos = p; break; }
+    }
+    if (!pos){
+      const cl = ggClampWalk(t.pos.x, t.pos.z, 0.55);
+      pos = new THREE.Vector3(cl[0], GG_EYE, cl[1]);
+    }
+    ggStopPoses[i] = pos;
+    stops.push({ pos, yaw: wallYaw(h.wall), pitch: -0.02, hang: i, label: hangName(h), sub: hangSub(h) });
+  });
+  return stops;
+}
+
+/* ---------- arrange mode: camera + selection + dragging ---------- */
+function ggEditCamTarget(){
+  const def = MUSEUM_WALLS[ggWall];
+  const len = def.to - def.from;
+  const a = (GG && GG.camera.aspect) || 1.5;
+  const back = a < 0.9 ? 1.3 : a < 1.3 ? 1.12 : 1;
+  const dist = Math.min(11, Math.max(3.6, len * 0.85)) * back;
+  const mid = wallTransform(ggWall, 0.5, 2.05);
+  const pos = mid.pos.clone().addScaledVector(wallNormal(ggWall), dist);
+  /* keep the camera inside the wall's own room, so you're looking at the
+     wall itself — not at it through an archway from the next room */
+  const room = GG_ROOMS[def.room];
+  pos.x = Math.max(room.x1 + 0.35, Math.min(room.x2 - 0.35, pos.x));
+  pos.z = Math.max(room.z1 + 0.35, Math.min(room.z2 - 0.35, pos.z));
+  pos.y = 2.05;
+  return { pos, look: new THREE.Vector3(mid.pos.x, 1.95, mid.pos.z) };
+}
+function snapGrandCam(instant){
+  if (!GG) return;
+  const t = ggEditCamTarget();
+  if (instant || REDUCED){
+    GG.camera.position.copy(t.pos); GG.lookCur.copy(t.look);
+    GG.camera.lookAt(GG.lookCur); GG.camAnim = null; return;
+  }
+  GG.camAnim = { t: 0, dur: 0.55, fp: GG.camera.position.clone(), tp: t.pos, fl: GG.lookCur.clone(), tl: t.look };
+}
+function setGGWall(w){
+  if (!MUSEUM_WALLS[w]) return;
+  ggWall = w;
+  const s1 = $("#ggWallSel");
+  if (s1) s1.value = w;
+  if (GG && GG.built && ggMode === "edit"){ snapGrandCam(false); syncGGChrome(); }
+}
+function selectHang(idx){
+  ggSelIdx = idx;
+  updateHalos();
+  renderSelPanel();
+}
+function updateHalos(){
+  if (!GG || !GG.hangGroup) return;
+  GG.hangGroup.children.forEach((c, i) => { if (c.userData.halo) c.userData.halo.visible = i === ggSelIdx; });
+}
+function renderSelPanel(){
+  const h = HANGINGS[ggSelIdx];
+  ggSel.classList.toggle("hidden", !h || ggMode !== "edit");
+  if (!h) return;
+  $("#ggSelName").textContent = hangName(h);
+  $("#ggSelSub").textContent = hangSub(h);
+  document.querySelectorAll("#ggSizeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === h.size ? "true" : "false"));
+  const ws2 = $("#ggWallSel2");
+  if (ws2) ws2.value = h.wall;
+}
+function moveHangMesh(idx){
+  const h = HANGINGS[idx];
+  if (!h || !GG || !GG.hangGroup) return;
+  const mesh = GG.hangGroup.children[idx];
+  if (!mesh) return;
+  const t = wallTransform(h.wall, h.u, h.y);
+  mesh.position.copy(t.pos); mesh.rotation.y = t.rotY;
+}
+function setGGMode(m){
+  ggMode = m;
+  document.querySelectorAll("#ggModeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m ? "true" : "false"));
+  syncGGChrome();
+  if (!GG || !GG.built) return;
+  if (m === "walk"){
+    ggStops = buildGrandStops(); ggView = 0; ggNear = -1; ggLastStop = -1;
+    ggGlideTo(ggStops[0].pos, ggStops[0].yaw, ggStops[0].pitch, false);
+    refreshGrandHud();
+  } else {
+    ggGlide = null;
+    snapGrandCam(false);
+    renderSelPanel();
+  }
+}
+function syncGGChrome(){
+  const walk = ggMode === "walk";
+  $("#ggWallSel").classList.toggle("hidden", walk);
+  $("#gJoy").classList.toggle("hidden", !walk);
+  $("#gHint").textContent = walk
+    ? "Joystick to walk · drag to look · tap a framed piece to inspect it up close · rooms connect through the archways · the atrium door takes you back"
+    : "Tap a piece to select it · drag it along the wall to place it · tap a selected piece again to inspect it";
+  if (walk){ ggSel.classList.add("hidden"); refreshGrandHud(); }
+  else {
+    /* in Arrange the HUD label names the wall you're facing */
+    ggNow.textContent = "";
+    ggNow.appendChild(document.createTextNode(MUSEUM_WALLS[ggWall].name));
+    const sm = document.createElement("small");
+    sm.textContent = "Arrange — tap a piece, drag it into place";
+    ggNow.appendChild(sm);
+    renderSelPanel();
+  }
+}
+
+/* ---------- walk mode: glide, stops, HUD ---------- */
+function ggGlideTo(pos, yaw, pitch, instant){
+  if (!GG) return;
+  if (instant || REDUCED){ GG.pos.copy(pos); GG.yaw = yaw; GG.pitch = pitch; ggGlide = null; return; }
+  let dy = yaw - GG.yaw;
+  while (dy > Math.PI) dy -= Math.PI * 2;
+  while (dy < -Math.PI) dy += Math.PI * 2;
+  const dist = GG.pos.distanceTo(pos);
+  ggGlide = { t: 0, dur: Math.max(0.45, Math.min(1.7, dist * 0.42)),
+              fp: GG.pos.clone(), tp: pos.clone(), fy: GG.yaw, ty: GG.yaw + dy, fq: GG.pitch, tq: pitch };
+}
+function goToGGStop(i, instant){
+  if (!ggStops.length || !GG) return;
+  ggView = ((i % ggStops.length) + ggStops.length) % ggStops.length;
+  const s = ggStops[ggView];
+  ggGlideTo(s.pos, s.yaw, s.pitch, instant);
+  refreshGrandHud();
+}
+function openHanging(idx){
+  const h = HANGINGS[idx];
+  if (!h) return;
+  openInspect(hangExhibit(h));
+}
+function refreshGrandHud(){
+  if (!ggStops.length) return;
+  let label, sub;
+  if (ggNear >= 0 && HANGINGS[ggNear]){ label = hangName(HANGINGS[ggNear]); sub = hangSub(HANGINGS[ggNear]); }
+  else {
+    const s = ggStops[ggView];
+    if (!s) return;
+    label = s.label; sub = s.sub || "";
+  }
+  /* No Inspect button here either: tap the piece itself (see the grand walk
+     tap handler) and it pops out inside the stage. */
+  ggNow.textContent = "";
+  ggNow.appendChild(document.createTextNode(label || ""));
+  if (sub){ const sm = document.createElement("small"); sm.textContent = sub; ggNow.appendChild(sm); }
+}
+function grandTick(dt){
+  if (ggMode === "edit"){
+    if (GG.camAnim){
+      const a = GG.camAnim; a.t += dt;
+      const k = Math.min(1, a.t / a.dur), e = k * k * (3 - 2 * k);
+      GG.camera.position.lerpVectors(a.fp, a.tp, e);
+      GG.lookCur.lerpVectors(a.fl, a.tl, e);
+      if (k >= 1) GG.camAnim = null;
+    }
+    GG.camera.lookAt(GG.lookCur);
+    return;
+  }
+  if (ggGlide){
+    ggGlide.t += dt;
+    const k = Math.min(1, ggGlide.t / ggGlide.dur), e = k * k * (3 - 2 * k);
+    GG.pos.lerpVectors(ggGlide.fp, ggGlide.tp, e);
+    GG.yaw = ggGlide.fy + (ggGlide.ty - ggGlide.fy) * e;
+    GG.pitch = ggGlide.fq + (ggGlide.tq - ggGlide.fq) * e;
+    if (k >= 1) ggGlide = null;
+  } else if (gFocus === "grand"){
+    let mx = 0, mz = 0;
+    if (ggKeys.fwd) mz += 1;
+    if (ggKeys.back) mz -= 1;
+    if (ggKeys.left) mx -= 1;
+    if (ggKeys.right) mx += 1;
+    if (gJoyVec.x || gJoyVec.y){ mx += gJoyVec.x; mz += gJoyVec.y; }
+    if (mx || mz){
+      const len = Math.hypot(mx, mz) || 1;
+      const cl = Math.min(1, len);
+      const ux = mx / len, uz = mz / len;
+      const s = 2.9 * dt * cl, sy = Math.sin(GG.yaw), cy = Math.cos(GG.yaw);
+      const dx = (-sy * uz + cy * ux) * s, dz = (-cy * uz - sy * ux) * s;
+      /* rooms + corridors collision: slide along walls, blocked by furniture */
+      if (ggWalkFree(GG.pos.x + dx, GG.pos.z, 0.55)) GG.pos.x += dx;
+      if (ggWalkFree(GG.pos.x, GG.pos.z + dz, 0.55)) GG.pos.z += dz;
+    }
+  }
+  GG.camera.position.copy(GG.pos);
+  GG.camera.rotation.set(GG.pitch, GG.yaw, 0);
+  let best = 0, bd = Infinity;
+  ggStops.forEach((s, i) => { const d = GG.pos.distanceToSquared(s.pos); if (d < bd){ bd = d; best = i; } });
+  ggView = best;
+  let near = -1, nd = 1.35 * 1.35;
+  HANGINGS.forEach((h, i) => {
+    if (!ggStopPoses[i]) return;
+    const d = GG.pos.distanceToSquared(ggStopPoses[i]);
+    if (d < nd){ nd = d; near = i; }
+  });
+  if (near !== ggNear){ ggNear = near; refreshGrandHud(); }
+  else if (best !== ggLastStop){ ggLastStop = best; refreshGrandHud(); }
+  /* walk into the atrium door and you're back in the main hall */
+  if (!ggGlide && !gTeleporting && GG.pos.z > 4.1 && Math.abs(GG.pos.x + 4.35) < 0.85) teleportTo("main");
+}
+function startGrandLoop(){
+  if (!GG || GG.running) return;
+  GG.running = true;
+  let last = performance.now();
+  const step = now => {
+    if (!GG || !GG.running) return;
+    GG.raf = requestAnimationFrame(step);
+    const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
+    last = now;
+    try { grandTick(dt); GG.renderer.render(GG.scene, GG.camera); }
+    catch (err){ GG.running = false; }
+  };
+  GG.raf = requestAnimationFrame(step);
+}
+
+/* ---------- grand input: arrange drag / walk drag-look + tap ---------- */
+function ggRaycastHang(e){
+  const r = GG.renderer.domElement.getBoundingClientRect();
+  const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(nd, GG.camera);
+  const hit = rc.intersectObjects(GG.pick, false)[0];
+  return hit && typeof hit.object.userData.hang === "number" ? hit.object.userData.hang : -1;
+}
+function ggRaycastDoor(e){
+  if (!GG.doorPick || !GG.doorPick.length) return false;
+  const r = GG.renderer.domElement.getBoundingClientRect();
+  const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(nd, GG.camera);
+  return !!rc.intersectObjects(GG.doorPick, false)[0];
+}
+function attachGrandInput(cv){
+  let edrag = null, wdrag = null;
+  const ray = new THREE.Raycaster(), hitP = new THREE.Vector3();
+  cv.addEventListener("pointerdown", e => {
+    gFocus = "grand";
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err){} }
+    if (ggMode === "edit"){
+      const idx = ggRaycastHang(e);
+      edrag = { idx, moved: 0, dragging: false, wasSel: idx >= 0 && idx === ggSelIdx };
+      if (idx >= 0) selectHang(idx);
+    } else {
+      wdrag = { lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 };
+    }
+  });
+  cv.addEventListener("pointermove", e => {
+    if (ggMode === "edit"){
+      if (!edrag || edrag.idx < 0) return;
+      edrag.moved++;
+      const h = HANGINGS[edrag.idx];
+      if (!h) return;
+      const r = cv.getBoundingClientRect();
+      const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(nd, GG.camera);
+      if (ray.ray.intersectPlane(wallPlane(h.wall), hitP)){
+        const uy = pointToUY(h.wall, hitP);
+        h.u = uy.u; h.y = uy.y;
+        clampHang(h);
+        moveHangMesh(edrag.idx);
+        edrag.dragging = true;
+      }
+    } else if (wdrag){
+      const dx = e.clientX - wdrag.lx, dy = e.clientY - wdrag.ly;
+      wdrag.lx = e.clientX; wdrag.ly = e.clientY;
+      wdrag.moved += Math.abs(dx) + Math.abs(dy);
+      if (wdrag.moved > 6){
+        ggGlide = null;
+        GG.yaw -= dx * 0.0032;
+        GG.pitch = Math.max(-0.62, Math.min(0.62, GG.pitch - dy * 0.0028));
+      }
+    }
+  });
+  cv.addEventListener("pointerup", e => {
+    if (ggMode === "edit"){
+      if (!edrag) return;
+      const ed = edrag;
+      edrag = null;
+      if (ed.dragging) saveState();
+      else if (ed.idx < 0) selectHang(-1);
+      /* tapping the piece that's already selected pops it out to inspect —
+         first tap still just selects, drags still just arrange */
+      else if (ed.wasSel) openHanging(ed.idx);
+    } else {
+      if (!wdrag) return;
+      const wasTap = wdrag.moved <= 7 && performance.now() - wdrag.t < 450;
+      wdrag = null;
+      if (wasTap){
+        if (ggRaycastDoor(e)){ teleportTo("main"); return; }
+        const idx = ggRaycastHang(e);
+        if (idx < 0) return;
+        /* one tap on the frame itself pops it out, wherever you're standing */
+        openHanging(idx);
+      }
+    }
+  });
+  cv.addEventListener("pointercancel", () => { edrag = null; wdrag = null; });
+}
+document.querySelectorAll("#ggModeSeg button").forEach(b => b.addEventListener("click", () => { gFocus = "grand"; setGGMode(b.dataset.m); }));
+/* wall pickers: the stage toolbar select (which wall Arrange faces) and the
+   selection-panel select (which wall the chosen piece hangs on) */
+(function buildWallSelects(){
+  const groups = [["atrium", "The Atrium"], ["north", "North Gallery"], ["east", "East Wing"], ["south", "South Gallery"], ["west", "West Wing"]];
+  const html = groups.map(([rk, label]) => {
+    const opts = Object.keys(MUSEUM_WALLS).filter(id => MUSEUM_WALLS[id].room === rk)
+      .map(id => `<option value="${id}">${MUSEUM_WALLS[id].name}</option>`).join("");
+    return `<optgroup label="${label}">${opts}</optgroup>`;
+  }).join("");
+  const s1 = $("#ggWallSel"), s2 = $("#ggWallSel2");
+  if (s1){ s1.innerHTML = html; s1.value = ggWall; }
+  if (s2) s2.innerHTML = html;
+})();
+$("#ggWallSel").addEventListener("change", e => setGGWall(e.target.value));
+
+/* ---------- selected-piece panel controls ---------- */
+$("#ggSizeSeg").addEventListener("click", e => {
+  const b = e.target.closest("[data-v]"), h = HANGINGS[ggSelIdx];
+  if (!b || !h) return;
+  h.size = b.dataset.v;
+  clampHang(h);
+  saveState();
+  buildGrandHangings();
+});
+$("#ggWallSel2").addEventListener("change", e => {
+  const h = HANGINGS[ggSelIdx];
+  if (!h) return;
+  h.wall = e.target.value;
+  clampHang(h);
+  saveState();
+  if (ggWall !== h.wall) setGGWall(h.wall);
+  buildGrandHangings();
+});
+$("#ggNudgeL").addEventListener("click", () => { const h = HANGINGS[ggSelIdx]; if (!h) return; h.u -= 0.02; clampHang(h); moveHangMesh(ggSelIdx); saveState(); });
+$("#ggNudgeR").addEventListener("click", () => { const h = HANGINGS[ggSelIdx]; if (!h) return; h.u += 0.02; clampHang(h); moveHangMesh(ggSelIdx); saveState(); });
+$("#ggCenter").addEventListener("click", () => { const h = HANGINGS[ggSelIdx]; if (!h) return; h.u = 0.5; clampHang(h); moveHangMesh(ggSelIdx); saveState(); });
+$("#ggRemove").addEventListener("click", () => {
+  const h = HANGINGS[ggSelIdx];
+  if (!h) return;
+  const name = hangName(h);
+  HANGINGS.splice(ggSelIdx, 1);
+  ggSelIdx = -1;
+  saveState();
+  buildGrandHangings();
+  renderGrandList();
+  toast(name + " taken down");
+});
+
+/* ---------- the hang-a-card picker ---------- */
+function hangableEntries(){
+  const entries = [], seenGroup = new Set();
+  TIERS.forEach(([key,,,,,, land]) => {
+    CARDS[key].forEach(([num]) => {
+      const id = idOf(key, num);
+      if (!(state.qty[id] > 0)) return;
+      const grp = GROUP_OF[id];
+      if (grp && grp.ids.every(x => (state.qty[x] || 0) > 0)){
+        if (seenGroup.has(grp)) return;
+        seenGroup.add(grp);
+        const left = Math.min(...grp.ids.map(x => (state.qty[x] || 0) - usedCopies(x)));
+        if (left > 0) entries.push({ ids: grp.ids.slice(), group: grp, land: !!land, left });
+      } else {
+        const left = (state.qty[id] || 0) - usedCopies(id);
+        if (left > 0) entries.push({ ids: [id], group: null, land: !!land, left });
+      }
+    });
+  });
+  return entries;
+}
+$("#ggHangBtn").addEventListener("click", () => {
+  $("#hangWallName").textContent = MUSEUM_WALLS[ggWall].name;
+  hangEntriesCache = hangableEntries();
+  $("#hangRows").innerHTML = hangEntriesCache.length ? hangEntriesCache.map((en, i) => {
+    const name = en.group ? en.group.title : cardEls[en.ids[0]].name;
+    const thumbs = en.ids.map(id => {
+      const rec = cardEls[id];
+      return `<img src="${fileOf(rec.tier, rec.num)}" alt="" loading="lazy" />`;
+    }).join("");
+    const sub = en.group ? exhibitSub({ ids: en.ids, group: en.group, land: en.land })
+      : cardEls[en.ids[0]].code + (cardEls[en.ids[0]].run ? " · /" + cardEls[en.ids[0]].run : "");
+    return `<button class="gl-row" data-hangentry="${i}" aria-label="Hang ${name}">
+      <span class="gl-thumbs${en.land ? " land" : ""}">${thumbs}</span>
+      <span class="gl-main"><span class="gl-name">${name}</span><span class="gl-sub">${sub}</span></span>
+      <span class="gl-val">×${en.left}<small>to hang</small></span>
+    </button>`;
+  }).join("") : `<p style="color:var(--ink2); font-size:14px; margin:8px 2px">Everything you own is already on the walls — or nothing is marked owned yet.</p>`;
+  $("#hangScrim").classList.add("open");
+});
+$("#hangRows").addEventListener("click", e => {
+  const b = e.target.closest("[data-hangentry]");
+  if (!b) return;
+  const en = hangEntriesCache[parseInt(b.dataset.hangentry, 10)];
+  if (!en) return;
+  const h = { ids: en.ids.slice(), wall: ggWall, u: 0.5, y: 2.1, size: "medium" };
+  HANGINGS.forEach(o => {
+    if (o.wall === h.wall && Math.abs(o.u - h.u) < 0.05 && Math.abs(o.y - h.y) < 0.25)
+      h.u = Math.min(0.9, h.u + 0.17);
+  });
+  clampHang(h);
+  HANGINGS.push(h);
+  saveState();
+  $("#hangScrim").classList.remove("open");
+  if (ggMode !== "edit") setGGMode("edit");
+  buildGrandHangings();
+  selectHang(HANGINGS.length - 1);
+  renderGrandList();
+  toast("Hung on the " + MUSEUM_WALLS[h.wall].name + " wall — drag it into place");
+});
+
+/* ---------- hung-pieces list under the stage ---------- */
+function renderGrandList(){
+  const inGal = filter === "gallery";
+  ggListWrap.classList.toggle("hidden", !inGal || !HANGINGS.length);
+  /* the bare-walls notice shows while you're standing in the museum with
+     nothing hung yet (first hang hides it) */
+  if (inGal && gZone === "grand" && !HANGINGS.length && Object.keys(state.qty).some(id => state.qty[id] > 0)){
+    ggEmpty.innerHTML = "<strong>The museum walls are bare.</strong><br />Tap <b>+ Hang a card</b> to put your first piece up — pick the room and wall, pick the size, drag it into place.";
+    ggEmpty.classList.remove("hidden");
+  } else ggEmpty.classList.add("hidden");
+  let html = "";
+  HANGINGS.forEach((h, i) => {
+    const e = hangExhibit(h);
+    const thumbs = h.ids.map(id => {
+      const rec = cardEls[id];
+      return `<img src="${fileOf(rec.tier, rec.num)}" alt="" loading="lazy" />`;
+    }).join("");
+    html += `<button class="gl-row" data-ggh="${i}" aria-label="Select ${hangName(h)}">
+      <span class="gl-thumbs${e.land ? " land" : ""}">${thumbs}</span>
+      <span class="gl-main"><span class="gl-name">${hangName(h)}</span><span class="gl-sub">${hangSub(h)}</span></span>
+      <span class="gl-val">${MUSEUM_WALLS[h.wall] ? MUSEUM_WALLS[h.wall].name : ""}<small>${h.size}</small></span>
+    </button>`;
+  });
+  ggRows.innerHTML = html;
+  ggListCount.textContent = HANGINGS.length ? HANGINGS.length + (HANGINGS.length === 1 ? " piece" : " pieces") : "";
+}
+ggRows.addEventListener("click", e => {
+  const b = e.target.closest("[data-ggh]");
+  if (!b) return;
+  const idx = parseInt(b.dataset.ggh, 10), h = HANGINGS[idx];
+  if (!h) return;
+  if (gZone !== "grand"){
+    ggPendingSelect = idx;
+    teleportTo("grand");
+    gStage.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+    return;
+  }
+  gFocus = "grand";
+  if (ggMode !== "edit") setGGMode("edit");
+  if (ggWall !== h.wall) setGGWall(h.wall);
+  selectHang(idx);
+  gStage.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+});
+window.addEventListener("resize", () => { if (GG && filter === "gallery") onGrandResize(); });
+
+/* ============ INSPECT — the piece off the wall, as a 3D object ============
+   Inspect pops the framed piece out of the wall into a stage that lives
+   INSIDE #gStage (see #inspOverlay in the markup). That placement is the
+   whole point: #gStage is the element that goes fullscreen, so Inspect
+   opens inside fullscreen and closes straight back into the hall — you
+   never have to leave fullscreen to look at a piece. There is no Inspect
+   button: tapping a framed piece in either hall opens this directly.
+   Drag to spin it in your hand, Flip over to see the back. A single card
+   shows a stylized card back (the set data has no back scan); a joined
+   connected-art piece shows its titled backing board. Built lazily on first
+   use; the render loop runs only while Inspect is open. */
+const inspOverlay = $("#inspOverlay"), inspStage = $("#inspStage");
+let INSP = null;
+function isInspectOpen(){ return !inspOverlay.classList.contains("hidden"); }
+function closeInspect(){
+  inspOverlay.classList.add("hidden");
+  inspOverlay.classList.remove("open");
+  gStage.classList.remove("inspecting");
+  if (INSP){ INSP.running = false; if (INSP.raf) cancelAnimationFrame(INSP.raf); INSP.raf = 0; }
+  /* hand the hall its size back (fullscreen / immersive resizes included) */
+  if (G && filter === "gallery") requestAnimationFrame(onGalleryResize);
+  if (GG && filter === "gallery") requestAnimationFrame(onGrandResize);
+}
+function cardBackTexture(){
+  return canvasTex(512, 720, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#26305a"); g.addColorStop(0.55, "#1a2142"); g.addColorStop(1, "#11162c");
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#c9a24a"; x.lineWidth = 10; x.strokeRect(16, 16, w - 32, h - 32);
+    x.strokeStyle = "rgba(201,162,74,.55)"; x.lineWidth = 3; x.strokeRect(36, 36, w - 72, h - 72);
+    x.strokeStyle = "#d8443c"; x.lineWidth = 15; x.lineCap = "round";
+    x.beginPath();
+    for (let a = 0; a < Math.PI * 5.2; a += 0.08){
+      const r = 12 + a * 13.5;
+      const px = w / 2 + Math.cos(a) * r, py = h / 2 - 34 + Math.sin(a) * r;
+      if (a === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.stroke();
+    x.fillStyle = "#e8dcc0"; x.textAlign = "center";
+    x.font = "700 43px 'Barlow Condensed', sans-serif";
+    x.fillText("CHAPTER JIN · NRSA04", w / 2, h - 96);
+    x.fillStyle = "rgba(232,220,192,.6)";
+    x.font = "600 25px 'IBM Plex Mono', monospace";
+    x.fillText("KAYOU · NARUTO", w / 2, h - 58);
+    x.textAlign = "left";
+  });
+}
+function backingTexture(e){
+  return canvasTex(1024, 512, (x, w, h) => {
+    x.fillStyle = "#191922"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#a07d2c"; x.lineWidth = 6; x.strokeRect(20, 20, w - 40, h - 40);
+    x.fillStyle = "#e8dcc0"; x.textAlign = "center";
+    x.font = "700 52px 'Barlow Condensed', sans-serif";
+    wrapLines(x, exhibitName(e), w - 140, 3).forEach((ln, i, arr) =>
+      x.fillText(ln, w / 2, h / 2 - ((arr.length - 1) * 31) + i * 62));
+    x.fillStyle = "rgba(232,220,192,.55)";
+    x.font = "600 27px 'IBM Plex Mono', monospace";
+    x.fillText("CONNECTED ART · " + e.ids.length + " PIECES JOINED", w / 2, h / 2 + 118);
+    x.textAlign = "left";
+  });
+}
+function buildInspectObject(e){
+  const s = exhibitSize(e);
+  const grp = new THREE.Group();
+  const fst = FRAME_STYLES[GALLERY_PREFS.frame] || FRAME_STYLES.gold;
+  const frameMat = new THREE.MeshStandardMaterial({ color: fst.back, roughness: 0.5, metalness: 0.15 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: fst.trim, roughness: fst.rough, metalness: fst.metal });
+  const boardMat = new THREE.MeshStandardMaterial({ color: MAT_COLORS[GALLERY_PREFS.mat] || MAT_COLORS.cream, roughness: 0.9 });
+  const noFrame = GALLERY_PREFS.frame === "none";
+  if (!noFrame){
+    const back = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, s.h + 0.2, 0.07), frameMat);
+    grp.add(back);
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.08, s.h + 0.08), goldMat);
+    trim.position.z = 0.036; grp.add(trim);
+  }
+  const bare = noFrame || GALLERY_PREFS.mat === "none";
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(bare ? s.w : s.w + 0.03, bare ? s.h : s.h + 0.03), boardMat);
+  board.position.z = 0.04; grp.add(board);
+  const n = e.ids.length;
+  e.ids.forEach((id, j) => {
+    const rec = cardEls[id];
+    const cm = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.42, metalness: 0.05 });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), cm);
+    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0, 0, 0.048);
+    grp.add(plane);
+    loadCardTexture(rec, cm);
+  });
+  /* the back: a dark back panel closes the frame; the card's own back (or a
+     joined piece's backing board) sits in it, seen when you flip it over */
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(s.w + (noFrame ? 0.02 : 0.2), s.h + (noFrame ? 0.02 : 0.2)),
+    new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.85 }));
+  panel.rotation.y = Math.PI; panel.position.z = -0.037; grp.add(panel);
+  if (e.group){
+    const bp = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h),
+      new THREE.MeshStandardMaterial({ map: backingTexture(e), roughness: 0.85 }));
+    bp.rotation.y = Math.PI; bp.position.z = -0.048; grp.add(bp);
+  } else {
+    const bp = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph),
+      new THREE.MeshStandardMaterial({ map: cardBackTexture(), roughness: 0.55 }));
+    bp.rotation.y = Math.PI; bp.position.z = -0.048; grp.add(bp);
+  }
+  return grp;
+}
+function buildInspectWorld(){
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  inspStage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2438, 1.05));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+  const key = new THREE.DirectionalLight(0xffffff, 1.6);
+  key.position.set(2.5, 3.5, 4); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbfd4ff, 0.7);
+  rim.position.set(-3, 1.5, -3.5); scene.add(rim);
+  const camera = new THREE.PerspectiveCamera(38, 1.4, 0.1, 60);
+  INSP = { renderer, scene, camera, obj: null, yaw: 0.5, pitch: 0.12, tYaw: 0.5, tPitch: 0.12,
+           dist: 3.4, running: false, raf: 0, touched: false };
+  const cv = renderer.domElement;
+  let drag = null;
+  cv.addEventListener("pointerdown", e => {
+    drag = { lx: e.clientX, ly: e.clientY };
+    INSP.touched = true;
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err){} }
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!drag) return;
+    INSP.tYaw += (e.clientX - drag.lx) * 0.009;
+    INSP.tPitch = Math.max(-1.15, Math.min(1.15, INSP.tPitch + (e.clientY - drag.ly) * 0.007));
+    drag.lx = e.clientX; drag.ly = e.clientY;
+  });
+  const end = () => { drag = null; };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", end);
+  onInspectResize();
+}
+function onInspectResize(){
+  if (!INSP) return;
+  const w = inspStage.clientWidth, h = inspStage.clientHeight;
+  if (!w || !h) return;
+  INSP.renderer.setSize(w, h, false);
+  INSP.camera.aspect = w / h;
+  INSP.camera.updateProjectionMatrix();
+}
+function startInspectLoop(){
+  if (!INSP || INSP.running) return;
+  INSP.running = true;
+  let last = performance.now();
+  const step = now => {
+    if (!INSP || !INSP.running) return;
+    if (!isInspectOpen()){ INSP.running = false; INSP.raf = 0; return; }
+    INSP.raf = requestAnimationFrame(step);
+    const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
+    last = now;
+    if (!INSP.touched) INSP.tYaw += dt * 0.3;   // gentle spin until you grab it
+    INSP.yaw += (INSP.tYaw - INSP.yaw) * 0.16;
+    INSP.pitch += (INSP.tPitch - INSP.pitch) * 0.16;
+    if (INSP.obj){
+      INSP.obj.rotation.y = INSP.yaw;
+      INSP.obj.rotation.x = INSP.pitch;
+      INSP.camera.position.set(0, 0, INSP.dist);
+      INSP.camera.lookAt(0, 0, 0);
+    }
+    try { INSP.renderer.render(INSP.scene, INSP.camera); } catch (err){ INSP.running = false; }
+  };
+  INSP.raf = requestAnimationFrame(step);
+}
+function openInspect(e){
+  if (!e) return;
+  if (typeof THREE === "undefined"){
+    if (e.group) openPieceLightbox(e.group); else openLightbox(cardEls[e.ids[0]]);
+    return;
+  }
+  $("#inspName").textContent = exhibitName(e);
+  $("#inspMeta").textContent = exhibitSub(e) + " · Shown in your chosen frame and mat.";
+  /* reveal the in-stage overlay — inside fullscreen when the stage is
+     fullscreen, inside the hall when it isn't. When the tap came from the
+     list under the stage, bring the stage into view so the pop-out is seen. */
+  inspOverlay.classList.remove("hidden");
+  inspOverlay.classList.add("open");
+  gStage.classList.add("inspecting");
+  gStage.classList.remove("hidden");
+  try {
+    if (!fsActiveEl() && !isImmersive()) gStage.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+  } catch (err){}
+  try {
+    if (!INSP) buildInspectWorld();
+    if (INSP.obj){ INSP.scene.remove(INSP.obj); disposeScene(INSP.obj); INSP.obj = null; }
+    INSP.obj = buildInspectObject(e);
+    INSP.scene.add(INSP.obj);
+    INSP.touched = false;
+    INSP.yaw = 0.5; INSP.pitch = 0.12; INSP.tYaw = 0.5; INSP.tPitch = 0.12;
+    onInspectResize();
+    const s = exhibitSize(e);
+    const halfFov = Math.tan(INSP.camera.fov * Math.PI / 360);
+    const fitH = (s.h + 0.34) / 2 / halfFov;
+    const fitW = (s.w + 0.34) / 2 / halfFov / Math.max(0.6, INSP.camera.aspect);
+    INSP.dist = Math.max(fitH, fitW) * 1.08;
+    startInspectLoop();
+  } catch (err){
+    closeInspect();
+    if (e.group) openPieceLightbox(e.group); else openLightbox(cardEls[e.ids[0]]);
+  }
+}
+$("#inspClose").addEventListener("click", closeInspect);
+$("#inspBack").addEventListener("click", closeInspect);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && isInspectOpen()) closeInspect(); });
+$("#inspFlip").addEventListener("click", () => {
+  if (!INSP) return;
+  INSP.touched = true;
+  INSP.tYaw = Math.round(INSP.tYaw / Math.PI) * Math.PI + Math.PI;
+});
+$("#inspReset").addEventListener("click", () => {
+  if (!INSP) return;
+  INSP.touched = true;
+  INSP.tYaw = Math.round(INSP.tYaw / (Math.PI * 2)) * Math.PI * 2;
+  INSP.tPitch = 0.1;
+});
+window.addEventListener("resize", () => { if (INSP && isInspectOpen()) onInspectResize(); });
 
 /* ============ FULL SCREEN — native where supported, immersive fallback on iPhone ============
    Desktop / Android Chrome support requestFullscreen. iPhone Safari and most in-app
@@ -1585,9 +3410,9 @@ function updateFsLabels(){
   immersiveExitBtn.classList.toggle("hidden", !isImmersive());
 }
 function enterImmersive(target){
-  if (target === gStage){
-    immersiveTarget = gStage;
-    gStage.classList.add("is-immersive");
+  if (target && target.nodeType === 1){
+    immersiveTarget = target;
+    target.classList.add("is-immersive");
     document.body.classList.add("immersive-lock");
   } else {
     immersiveTarget = "page";
@@ -1602,10 +3427,20 @@ function enterImmersive(target){
     setTimeout(onGalleryResize, 60);
     setTimeout(onGalleryResize, 300);
   }
+  if (GG && filter === "gallery"){
+    requestAnimationFrame(onGrandResize);
+    setTimeout(onGrandResize, 60);
+    setTimeout(onGrandResize, 300);
+  }
+  if (typeof INSP !== "undefined" && INSP && typeof isInspectOpen === "function" && isInspectOpen()){
+    requestAnimationFrame(onInspectResize);
+    setTimeout(onInspectResize, 80);
+    setTimeout(onInspectResize, 320);
+  }
 }
 function exitImmersive(){
   if (!immersiveTarget) return;
-  if (immersiveTarget === gStage) gStage.classList.remove("is-immersive");
+  if (immersiveTarget && immersiveTarget.nodeType === 1) immersiveTarget.classList.remove("is-immersive");
   immersiveTarget = null;
   document.body.classList.remove("immersive-lock");
   document.body.classList.remove("page-immersive");
@@ -1614,6 +3449,14 @@ function exitImmersive(){
   if (G && filter === "gallery"){
     requestAnimationFrame(onGalleryResize);
     setTimeout(onGalleryResize, 60);
+  }
+  if (GG && filter === "gallery"){
+    requestAnimationFrame(onGrandResize);
+    setTimeout(onGrandResize, 60);
+  }
+  if (typeof INSP !== "undefined" && INSP && typeof isInspectOpen === "function" && isInspectOpen()){
+    requestAnimationFrame(onInspectResize);
+    setTimeout(onInspectResize, 80);
   }
 }
 function toggleFullscreen(target){
@@ -1646,6 +3489,14 @@ document.addEventListener("keydown", e => {
 function onFullscreenChange(){
   updateFsLabels();
   if (G && filter === "gallery") requestAnimationFrame(onGalleryResize);
+  if (GG && filter === "gallery") requestAnimationFrame(onGrandResize);
+  /* Inspect lives inside the stage, so it rides along into and out of
+     fullscreen — just refit its canvas to the stage's new size. */
+  if (typeof INSP !== "undefined" && INSP && typeof isInspectOpen === "function" && isInspectOpen()){
+    requestAnimationFrame(onInspectResize);
+    setTimeout(onInspectResize, 80);
+    setTimeout(onInspectResize, 320);
+  }
 }
 document.addEventListener("fullscreenchange", onFullscreenChange);
 document.addEventListener("webkitfullscreenchange", onFullscreenChange);
