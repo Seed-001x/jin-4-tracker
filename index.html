@@ -315,8 +315,6 @@
     -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
   }
   .g-nav:active{transform:scale(.94); background:rgba(9,10,17,.8)}
-  .g-hint{color:rgba(255,255,255,.85); font-size:12px; font-weight:600; text-align:center; text-shadow:0 1px 6px rgba(0,0,0,.8)}
-  @media (max-width:560px){ .g-hint{display:none} }
   .g-viewnav{display:flex; gap:8px; align-items:center; margin-left:auto; flex:0 0 auto}
   .g-joy{
     position:absolute; left:14px; right:auto; bottom:76px; z-index:4;
@@ -373,7 +371,6 @@
   .gg-modebar .seg{margin-left:auto}
   .gg-walltabs{display:flex; width:100%; margin-bottom:10px}
   .gg-walltabs button{flex:1 1 0; text-align:center}
-  @media (max-width:560px){ .g-hint.gg-hint{display:block; font-size:11px} }
   .ggsel{
     background:var(--surface); border:1px solid var(--line); border-radius:12px;
     box-shadow:var(--shadow); padding:12px 14px; margin-top:12px;
@@ -761,7 +758,6 @@
         <span class="g-joy-label">Move</span>
       </div>
       <div class="g-hud g-hud-bottom">
-        <span class="g-hint" id="gHint">Joystick to walk · drag to look around · tap a framed card to inspect it up close · walk through the door by the entrance to step into the Grand Gallery</span>
         <div class="g-viewnav" aria-label="View controls">
           <button class="g-nav" id="gPrev" aria-label="Previous stop">‹</button>
           <button class="g-nav" id="gNext" aria-label="Next stop">›</button>
@@ -1687,7 +1683,6 @@ function setZone(z){
     stopGrandLoop();
     ggSel.classList.add("hidden");
     $("#gJoy").classList.remove("hidden");
-    $("#gHint").textContent = "Joystick to walk · drag to look around · tap a framed card to inspect it up close · walk through the door by the entrance to step into the Grand Gallery";
     if (G){ onGalleryResize(); startGalleryLoop(); refreshGalleryHud(); }
   }
   renderGrandList();
@@ -3401,9 +3396,6 @@ function syncGGChrome(){
   /* The joystick is NEVER hidden in the Grand Gallery — Arrange used to
      take it away entirely, which is what left him frozen after a hang. */
   $("#gJoy").classList.remove("hidden");
-  $("#gHint").textContent = walk
-    ? "Joystick to walk · drag to look · drag a framed piece to slide it along its wall · tap a piece to inspect it · the atrium door takes you back"
-    : "Joystick to walk · drag to look · drag a piece to place it — Symmetry snaps it centred, mirrored, evenly spaced or edge to edge · tap a selected piece again to inspect it — Take down lives there";
   if (walk){ ggSel.classList.add("hidden"); refreshGrandHud(); }
   else {
     /* in Arrange the HUD label names the wall you're working with */
