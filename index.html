@@ -1894,6 +1894,7 @@ function stopMainLoop(){
    the hall you stepped through from. No second page, no second stage. */
 let gZone = "main";   // "main" | "grand"
 let gTeleporting = false;
+let gInDoor = false, gInMural = false;   // hall walk-through bands: ENTRY only (see galleryTick)
 let ggPendingSelect = -1;   // hung-list tap while in the main hall: land in Arrange on this piece
 function setZone(z){
   gZone = z;
@@ -1928,6 +1929,22 @@ function setZone(z){
     if (G){ onGalleryResize(); startGalleryLoop(); refreshGalleryHud(); }
   }
   renderGrandList();
+}
+/* THE one way out of the village. Every exit path — the ← Gallery HUD
+   button, tapping the return painting, walking into it, the
+   controller's Back button — funnels through teleportTo("main") into
+   this routine: back on the main-hall stage at the exact pose saved in
+   kvReturn when you stepped through the painting. It never touches the
+   village spawn: landing at the gate is the bug this replaces. */
+function returnFromVillage(){
+  setZone("main");
+  if (G && kvReturn){
+    G.pos.copy(kvReturn.pos); G.yaw = kvReturn.yaw; G.pitch = kvReturn.pitch;
+    gGlide = null; gView = kvReturn.view; gNear = -1; gLastStop = -1;
+    G.camera.position.copy(G.pos); G.camera.rotation.set(G.pitch, G.yaw, 0);
+    refreshGalleryHud();
+  }
+  toast("Back in the Gallery — right where you stepped through");
 }
 function teleportTo(z){
   if (gTeleporting || gZone === z || filter !== "gallery") return;
@@ -1969,14 +1986,7 @@ function teleportTo(z){
       }
       toast("You step through the painting — Konohagakure, the Hidden Leaf Village");
     } else if (from === "konoha"){
-      setZone("main");
-      if (G && kvReturn){
-        G.pos.copy(kvReturn.pos); G.yaw = kvReturn.yaw; G.pitch = kvReturn.pitch;
-        gGlide = null; gView = kvReturn.view; gNear = -1; gLastStop = -1;
-        G.camera.position.copy(G.pos); G.camera.rotation.set(G.pitch, G.yaw, 0);
-        refreshGalleryHud();
-      }
-      toast("Back in the Gallery — right where you stepped through");
+      returnFromVillage();
     } else {
       setZone("main");
       if (gStops.length){ gView = 0; glideTo(gStops[0].pos, gStops[0].yaw, gStops[0].pitch, true); refreshGalleryHud(); }
@@ -1991,7 +2001,7 @@ function teleportTo(z){
 
 function buildGalleryWorld(){
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarsePointer() ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
@@ -2220,6 +2230,23 @@ function buildHall(L){
       leg.position.set(0, 0.21, z + dz); grp.add(leg);
     });
   }
+  /* monument murals painted on the hall's own blank stretches — the
+     entrance wall left of the title, the side walls before the first
+     exhibits begin (exhibits start at z 3.8, these end at 3.5), and
+     the far wall flanking the Valley of the End painting. Fixed art:
+     flush to the plaster, no frame, no placard, never pick targets —
+     and NOT portals; the painting between the two far murals stays
+     the only way through a wall. */
+  const hm = (kind, wdt, hgt, px, py, pz, ry) => {
+    const m = wallMural(kind, wdt, hgt);
+    m.position.set(px, py, pz); if (ry) m.rotation.y = ry;
+    grp.add(m);
+  };
+  hm("bridge", 2.15, 1.5, -3.02, 1.98, 0.012, 0);
+  hm("forest", 3.1, 1.55, -(WALL_X - 0.012), 1.9, 1.95, Math.PI / 2);
+  hm("ridge", 3.1, 1.55, WALL_X - 0.012, 1.9, 1.95, -Math.PI / 2);
+  hm("moon", 1.75, 1.45, -3.28, 1.98, L - 0.012, Math.PI);
+  hm("rain", 1.75, 1.45, 3.28, 1.98, L - 0.012, Math.PI);
   return grp;
 }
 function makeExhibitMesh(e, idx, side, z, mats){
@@ -2466,6 +2493,7 @@ function refreshGalleryHud(){
 }
 function galleryTick(dt){
   pollGamepad(dt);
+  adaptPR(G, dt);
   const jy = jumpStep(G.walk, dt);
   if (gGlide){
     gGlide.t += dt;
@@ -2503,10 +2531,20 @@ function galleryTick(dt){
   });
   if (near !== gNear){ gNear = near; refreshGalleryHud(); }
   else if (best !== gLastStop){ gLastStop = best; refreshGalleryHud(); }
-  /* walk straight into the door and you're through it — no button, no menu */
-  if (!gGlide && !gTeleporting && G.pos.z < 1.05 && Math.abs(G.pos.x - 2.62) < 0.8) teleportTo("grand");
-  /* …and walk straight into the mural and you're through the painting */
-  if (!gGlide && !gTeleporting && G.pos.z > G.hallL - 0.8 && Math.abs(G.pos.x) < 2.3) teleportTo("konoha");
+  /* walk straight into the door and you're through it — no button, no
+     menu; …and walk straight into the mural and you're through the
+     painting. ENTRY only, never level-triggered: kvReturn is saved the
+     moment you step through, so you are standing INSIDE the mural band
+     — a level check fired again on the first tick back and bounced
+     every village exit (the ← Gallery button included) straight back
+     to the village gate. Now the bands fire only when you cross into
+     them; being placed inside one by a return does nothing until you
+     step out and walk in again. */
+  const inDoor = G.pos.z < 1.05 && Math.abs(G.pos.x - 2.62) < 0.8;
+  const inMural = G.pos.z > G.hallL - 0.8 && Math.abs(G.pos.x) < 2.3;
+  if (!gGlide && !gTeleporting && inDoor && !gInDoor) teleportTo("grand");
+  if (!gGlide && !gTeleporting && inMural && !gInMural) teleportTo("konoha");
+  gInDoor = inDoor; gInMural = inMural;
 }
 function startGalleryLoop(){
   if (!G || G.running) return;
@@ -2523,6 +2561,31 @@ function startGalleryLoop(){
   G.raf = requestAnimationFrame(step);
 }
 
+function coarsePointer(){
+  return !!(window.matchMedia && (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720));
+}
+/* ---------- adaptive pixel ratio (shared by all three worlds) ----------
+   The lag fix that costs nothing visually: each world's tick feeds its
+   frame time here; every ~1.6 s the governor steps that world's pixel
+   ratio down a notch (floor 1.0) while frames run long, and steps it
+   back up toward its build-time cap when frames run comfortably fast.
+   Flat toon/poster art hides the steps; a phone GPU feels them. */
+function adaptPR(W, dt){
+  if (!W || !W.renderer) return;
+  if (W._prCap == null) W._prCap = W.renderer.getPixelRatio();
+  W._prE = W._prE == null ? dt : W._prE * 0.94 + dt * 0.06;
+  W._prT = (W._prT || 0) + dt;
+  if (W._prT < 1.6) return;
+  W._prT = 0;
+  const cur = W.renderer.getPixelRatio();
+  let next = cur;
+  if (W._prE > 0.024 && cur > 1.0) next = Math.max(1.0, Math.round((cur - 0.25) * 4) / 4);
+  else if (W._prE < 0.0135 && cur < W._prCap) next = Math.min(W._prCap, Math.round((cur + 0.25) * 4) / 4);
+  if (next === cur) return;
+  W.renderer.setPixelRatio(next);
+  const w = gStage.clientWidth, h = gStage.clientHeight;
+  if (w && h) W.renderer.setSize(w, h, false);
+}
 /* ---------- gallery input: drag-look, tap-to-approach, joystick, keys ---------- */
 function attachGalleryInput(cv){
   let drag = null;
@@ -3359,7 +3422,7 @@ function stopGrandLoop(){
 
 function buildGrandWorld(){
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarsePointer() ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.domElement.style.display = gZone === "grand" ? "" : "none";
@@ -4674,6 +4737,146 @@ function decorTexture(kind){
   return tex;
 }
 
+/* ============ MONUMENT MURALS — art painted ON the walls ============
+   Not posters, not hangings: wide painted evocations of the series'
+   pivotal scenes, rendered straight onto the big blank wall stretches
+   of the main hall and the museum atrium — the walls themselves carry
+   the art. Fixed architecture: never editable, never hangable, no
+   placards, and NOT portals (the Valley of the End painting in the
+   main hall stays the only walkthrough picture; these are never added
+   to any pick list, so a tap on one lands on the wall behind it and
+   does nothing). Five shared canvas textures, reused across both
+   buildings, keep the phone cost to a handful of 1024×512 paintings. */
+const muralTexCache = {};
+function muralTexture(kind){
+  if (muralTexCache[kind]) return muralTexCache[kind];
+  const SIL = "#141B26", SIL2 = "#1E2A38";
+  const tex = canvasTex(1024, 512, (x, w, h) => {
+    const rnd = seRnd(kind.length * 733 + kind.charCodeAt(0) * 131);
+    const sky = (stops) => { const g = x.createLinearGradient(0, 0, 0, h); stops.forEach(([p, c]) => g.addColorStop(p, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    const figure = (fx, fy, s, col) => {
+      x.fillStyle = col;
+      x.beginPath(); x.arc(fx, fy - 30 * s, 10 * s, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.moveTo(fx - 6 * s, fy - 23 * s); x.lineTo(fx + 6 * s, fy - 23 * s);
+      x.lineTo(fx + 15 * s, fy + 38 * s); x.lineTo(fx - 15 * s, fy + 38 * s); x.closePath(); x.fill();
+    };
+    if (kind === "bridge"){          /* Land of Waves — the great bridge in the mist */
+      sky([[0, "#DCE6EA"], [0.55, "#A9BEC6"], [1, "#6E8A96"]]);
+      x.fillStyle = "rgba(255,255,255,.32)";
+      for (let i = 0; i < 8; i++) x.fillRect(0, 40 + i * 46 + rnd() * 16, w, 13 + rnd() * 10);
+      x.fillStyle = SIL2; x.beginPath(); x.moveTo(0, 250); x.lineTo(240, 196); x.lineTo(560, 232); x.lineTo(1024, 180); x.lineTo(1024, 300); x.lineTo(0, 300); x.closePath(); x.fill();
+      x.fillStyle = SIL;
+      x.fillRect(0, 316, w, 15);
+      for (let i = 0; i < 11; i++) x.fillRect(30 + i * 92, 331, 12, 92);
+      x.fillRect(800, 168, 14, 148); x.fillRect(800, 168, 130, 10); x.fillRect(918, 178, 5, 44);
+      figure(310, 292, 1.2, SIL); figure(356, 296, 0.95, SIL);
+      x.save(); x.translate(268, 224); x.rotate(0.5); x.fillRect(-5, -58, 11, 116); x.restore();
+      x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = 3; x.lineCap = "round";
+      for (let i = 0; i < 16; i++){ const wy = 448 + rnd() * 44; x.beginPath(); x.moveTo(rnd() * w * 0.7, wy); x.lineTo(rnd() * w * 0.7 + 70 + rnd() * 110, wy); x.stroke(); }
+    } else if (kind === "ridge"){    /* Sasuke Retrieval — five leaves running the dawn ridge */
+      sky([[0, "#2A2356"], [0.5, "#8A4A7D"], [0.76, "#F4845F"], [1, "#F7B267"]]);
+      x.fillStyle = "#FFD9A0"; x.beginPath(); x.arc(w / 2, 372, 74, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "#2A1E3F";
+      x.beginPath(); x.moveTo(0, 384); x.quadraticCurveTo(w * 0.42, 340, w, 396); x.lineTo(w, 512); x.lineTo(0, 512); x.closePath(); x.fill();
+      x.fillStyle = "#191029";
+      [[0, 268, 120], [110, 238, 160], [838, 248, 150], [962, 286, 110]].forEach(([tx, ty, ts]) => { x.beginPath(); x.moveTo(tx, 430); x.lineTo(tx + ts * 0.4, ty); x.lineTo(tx + ts, 430); x.closePath(); x.fill(); });
+      const run = (fx, fy, s) => {
+        x.strokeStyle = "#120B24"; x.lineWidth = 9 * s; x.lineCap = "round";
+        x.beginPath(); x.arc(fx, fy - 28 * s, 8 * s, 0, Math.PI * 2); x.stroke();
+        x.beginPath(); x.moveTo(fx, fy - 19 * s); x.lineTo(fx + 10 * s, fy + 2 * s);
+        x.moveTo(fx + 10 * s, fy + 2 * s); x.lineTo(fx + 24 * s, fy + 9 * s);
+        x.moveTo(fx + 10 * s, fy + 2 * s); x.lineTo(fx - 2 * s, fy + 17 * s); x.stroke();
+      };
+      run(196, 372, 1.05); run(330, 358, 1.05); run(466, 352, 1.05); run(602, 358, 1.05); run(736, 370, 1.05);
+    } else if (kind === "moon"){     /* Akatsuki — the red moon over the rooftops */
+      sky([[0, "#0A0A12"], [1, "#1B1426"]]);
+      x.fillStyle = "#B3232A"; x.beginPath(); x.arc(w * 0.68, 158, 118, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "rgba(179,35,42,.32)"; x.beginPath(); x.arc(w * 0.68, 158, 152, 0, Math.PI * 2); x.fill();
+      const cloud = (cx, cy, s) => {
+        x.save(); x.translate(cx, cy); x.scale(s, s);
+        x.fillStyle = "#C93327"; x.strokeStyle = "rgba(245,240,235,.9)"; x.lineWidth = 5;
+        x.beginPath();
+        x.arc(-34, 8, 20, Math.PI * 0.6, Math.PI * 1.7); x.arc(-8, -10, 26, Math.PI * 0.95, Math.PI * 2.05);
+        x.arc(24, -6, 22, Math.PI * 1.1, Math.PI * 2.3); x.arc(36, 10, 16, Math.PI * 1.4, Math.PI * 0.75);
+        x.closePath(); x.fill(); x.stroke();
+        x.restore();
+      };
+      cloud(180, 110, 1.15); cloud(520, 268, 1.45); cloud(210, 372, 1.0); cloud(880, 84, 0.8);
+      x.fillStyle = "#06060A";
+      x.beginPath(); x.moveTo(0, 512); x.lineTo(0, 428); x.lineTo(120, 428); x.lineTo(150, 396); x.lineTo(300, 396); x.lineTo(330, 428); x.lineTo(560, 428); x.lineTo(596, 388); x.lineTo(760, 388); x.lineTo(790, 428); x.lineTo(1024, 428); x.lineTo(1024, 512); x.closePath(); x.fill();
+      figure(430, 420, 1.3, "#06060A"); figure(520, 426, 1.15, "#06060A");
+    } else if (kind === "rain"){     /* Pain — the Rain Village towers */
+      sky([[0, "#71808F"], [0.6, "#46586A"], [1, "#2B3947"]]);
+      x.strokeStyle = "rgba(196,181,253,.45)";
+      [52, 96, 140].forEach((r, i) => { x.lineWidth = i === 1 ? 8 : 5; x.beginPath(); x.arc(w * 0.7, 140, r, 0, Math.PI * 2); x.stroke(); });
+      x.fillStyle = "#141C26";
+      const tower = (tx, tw, th, pipes) => {
+        x.fillRect(tx, 470 - th, tw, th);
+        x.fillRect(tx - 6, 470 - th, tw + 12, 11);
+        x.fillStyle = "#0F151E";
+        for (let i = 0; i < pipes; i++) x.fillRect(tx + 10 + i * ((tw - 16) / Math.max(1, pipes)), 470 - th - 30 - (i % 3) * 14, 8, 32 + (i % 3) * 14);
+        x.fillStyle = "#141C26";
+      };
+      tower(30, 110, 300, 3); tower(190, 88, 392, 2); tower(330, 128, 262, 4); tower(520, 94, 356, 3); tower(680, 116, 288, 2); tower(860, 100, 330, 3);
+      x.fillStyle = "#0D1219"; x.fillRect(0, 470, w, 42);
+      x.strokeStyle = "rgba(230,240,250,.32)"; x.lineWidth = 2;
+      for (let i = 0; i < 130; i++){ const rx = rnd() * w, ry = rnd() * 470; x.beginPath(); x.moveTo(rx, ry); x.lineTo(rx - 8, ry + 28); x.stroke(); }
+    } else if (kind === "falls"){    /* Valley of the End — the two statues and the falls */
+      sky([[0, "#8FC7B8"], [0.55, "#3F7D74"], [1, "#173F3C"]]);
+      const wg = x.createLinearGradient(0, 60, 0, 470);
+      wg.addColorStop(0, "rgba(240,250,248,.95)"); wg.addColorStop(1, "rgba(190,225,218,.55)");
+      x.fillStyle = wg; x.fillRect(w / 2 - 40, 60, 80, 410);
+      x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = 3;
+      for (let i = 0; i < 11; i++){ const wx = w / 2 - 34 + i * 7; x.beginPath(); x.moveTo(wx, 70); x.lineTo(wx + (rnd() - 0.5) * 9, 464); x.stroke(); }
+      x.fillStyle = "#1B2F33";
+      x.beginPath(); x.moveTo(0, 30); x.lineTo(330, 30); x.lineTo(282, 260); x.lineTo(330, 470); x.lineTo(0, 470); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(w, 30); x.lineTo(w - 330, 30); x.lineTo(w - 282, 260); x.lineTo(w - 330, 470); x.lineTo(w, 470); x.closePath(); x.fill();
+      const statue = (fx, flip) => {
+        x.save(); x.translate(fx, 40); x.scale(flip * 1.6, 1.6); x.fillStyle = "#22383D";
+        x.beginPath(); x.arc(0, 26, 17, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.moveTo(-13, 40); x.lineTo(13, 40); x.lineTo(24, 148); x.lineTo(-24, 148); x.closePath(); x.fill();
+        x.fillRect(-30, 62, 13, 66); x.fillRect(17, 62, 13, 66);
+        x.restore();
+      };
+      statue(168, 1); statue(w - 168, -1);
+      x.fillStyle = "rgba(240,250,248,.75)"; x.beginPath(); x.ellipse(w / 2, 472, 110, 14, 0, 0, Math.PI * 2); x.fill();
+    } else {                          /* forest — the Forest of Death canopy and the leaf */
+      sky([[0, "#0E2417"], [0.6, "#1D4630"], [1, "#0A1A10"]]);
+      x.fillStyle = "#08130C";
+      [[60, 190], [230, 130], [420, 168], [610, 118], [800, 158], [960, 128]].forEach(([tx, tw]) => { x.beginPath(); x.moveTo(tx - tw / 2, 470); x.lineTo(tx - tw / 5, 90); x.lineTo(tx + tw / 5, 90); x.lineTo(tx + tw / 2, 470); x.closePath(); x.fill(); });
+      x.fillStyle = "rgba(46,110,66,.5)";
+      for (let i = 0; i < 34; i++){ x.beginPath(); x.arc(rnd() * w, rnd() * 210, 24 + rnd() * 44, 0, Math.PI * 2); x.fill(); }
+      x.strokeStyle = "rgba(214,240,214,.85)"; x.lineWidth = 10; x.lineCap = "round";
+      x.beginPath();
+      for (let a = 0; a <= Math.PI * 4.6; a += 0.3){
+        const rr = 9 + a * 10.5, ex = w / 2 + Math.cos(a + 2.2) * rr, ey = 240 + Math.sin(a + 2.2) * rr * 0.94;
+        a === 0 ? x.moveTo(ex, ey) : x.lineTo(ex, ey);
+      }
+      x.stroke();
+      x.beginPath(); x.moveTo(w / 2 + 70, 306); x.quadraticCurveTo(w / 2 + 108, 352, w / 2 + 144, 346); x.stroke();
+      x.strokeStyle = SIL; x.lineWidth = 14;
+      x.beginPath(); x.moveTo(20, 428); x.quadraticCurveTo(w / 2, 396, w - 20, 434); x.stroke();
+      figure(300, 386, 0.85, SIL); figure(512, 376, 0.85, SIL); figure(724, 388, 0.85, SIL);
+    }
+    /* painted edge: a soft dark falloff at the borders so the mural
+       melts into the wall plaster instead of ending like a sticker */
+    const eg = x.createLinearGradient(0, 0, 0, h);
+    eg.addColorStop(0, "rgba(20,14,8,.28)"); eg.addColorStop(0.08, "rgba(20,14,8,0)"); eg.addColorStop(0.92, "rgba(20,14,8,0)"); eg.addColorStop(1, "rgba(20,14,8,.28)");
+    x.fillStyle = eg; x.fillRect(0, 0, w, h);
+    const egx = x.createLinearGradient(0, 0, w, 0);
+    egx.addColorStop(0, "rgba(20,14,8,.28)"); egx.addColorStop(0.05, "rgba(20,14,8,0)"); egx.addColorStop(0.95, "rgba(20,14,8,0)"); egx.addColorStop(1, "rgba(20,14,8,.28)");
+    x.fillStyle = egx; x.fillRect(0, 0, w, h);
+  });
+  muralTexCache[kind] = tex;
+  return tex;
+}
+function wallMural(kind, wdt, hgt){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, hgt),
+    new THREE.MeshStandardMaterial({ map: muralTexture(kind), roughness: 0.94 }));
+  m.userData.mural = true;   // fixed decor — never a pick target, never a portal
+  return m;
+}
+
 /* The museum: an atrium + four wings joined by corridors and open archways.
    Fixed ivory-and-marble architecture — nothing like the main hall's room
    themes — and every wall starts bare. */
@@ -4915,6 +5118,21 @@ function buildGrandHall(){
   poster("retrieval", -1.5 + OFF, 6, Math.PI / 2); poster("akatsuki", 1.5 - OFF, 6, -Math.PI / 2);
   poster("pain", 8, -1.5 + OFF, 0);                poster("valley", 8, 1.5 - OFF, Math.PI);
   poster("akatsuki", -8, -1.5 + OFF, 0);           poster("waves", -8, 1.5 - OFF, Math.PI);
+  /* monument murals on the atrium's big wall segments — painted on the
+     plaster itself (see wallMural): no frames, no placards, never pick
+     targets. The south-west segment is skipped: the return door lives
+     there. The four themed rooms keep their own set-completion art;
+     these belong to the atrium only. */
+  const am = (kind, wdt, hgt, px, py, pz, ry) => {
+    const m = wallMural(kind, wdt, hgt);
+    m.position.set(px, py, pz); if (ry) m.rotation.y = ry;
+    grp.add(m);
+  };
+  am("falls", 5.2, 2.3, -4.25, 2.35, -5 + OFF, 0);
+  am("moon", 5.2, 2.3, 4.25, 2.35, -5 + OFF, 0);
+  am("bridge", 5.2, 2.3, 4.25, 2.35, 5 - OFF, Math.PI);
+  am("ridge", 3.1, 2.0, 7 - OFF, 2.35, 3.35, -Math.PI / 2);
+  am("forest", 3.1, 2.0, -7 + OFF, 2.35, -3.35, Math.PI / 2);
   return grp;
 }
 function makeHangMesh(h, idx, fm, boardMat, shared){
@@ -5268,6 +5486,7 @@ function refreshGrandHud(){
 }
 function grandTick(dt){
   pollGamepad(dt);
+  adaptPR(GG, dt);
   const jy = jumpStep(GG.walk, dt);
   /* ONE free camera for BOTH modes: position and heading live in
      GG.pos / GG.yaw / GG.pitch and nothing else ever writes the camera.
@@ -6027,7 +6246,8 @@ function onKonohaResize(){
    canvas bottom the gate end (+z). Ground plane spans x -88..88,
    z -84..84. */
 function konohaGroundTexture(){
-  return canvasTex(2048, 2048, (x, w, h) => {
+  const GS = (typeof KV !== "undefined" && KV && KV.coarse) ? 1024 : 2048;   // phones paint the same ground at half resolution — at street distance the painting reads identically, at a quarter of the texture memory
+  return canvasTex(GS, GS, (x, w, h) => {
     const X = wx => (wx / 176 + 0.5) * w;
     const Y = wz => (0.5 + wz / 168) * h;
     const RW = m => m / 176 * w, RH = m => m / 168 * h;
@@ -6127,8 +6347,8 @@ function konohaGroundTexture(){
 }
 function buildKonohaScene(){
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xF7D9A0);
-  scene.fog = new THREE.Fog(0xF2CF9E, 85, 300);
+  scene.background = new THREE.Color(0x2F7FD0);   // deep anime blue — the sky dome paints the gradient over it; any gap reads as sky, never cream
+  scene.fog = new THREE.Fog(0xF2CF9E, 110, 360);
   KV.scene = scene; KV.pick = []; KV.occl = []; KV_BLOCKS = [];
   let seed = 987654;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483647; };
@@ -6242,16 +6462,16 @@ function buildKonohaScene(){
     }
   });
   const stoneTexBase = canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = "#A08CB8"; x.fillRect(0, 0, w, h);
+    x.fillStyle = "#B3A58F"; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 52; i++){
       const bx = rnd() * w, by = rnd() * h, bw2 = 40 + rnd() * 120, bh2 = 26 + rnd() * 76;
       const l = 52 + rnd() * 16;
-      x.fillStyle = "hsl(266,16%," + l + "%)";
+      x.fillStyle = "hsl(36,22%," + l + "%)";
       x.fillRect(bx, by, bw2, bh2);
       x.fillStyle = "rgba(255,246,235,.12)"; x.fillRect(bx, by, bw2, 4);
-      x.fillStyle = "rgba(24,16,38,.25)"; x.fillRect(bx, by + bh2 - 5, bw2, 5);
+      x.fillStyle = "rgba(52,38,20,.25)"; x.fillRect(bx, by + bh2 - 5, bw2, 5);
     }
-    x.strokeStyle = "rgba(30,20,44,.55)"; x.lineWidth = 2.4;
+    x.strokeStyle = "rgba(52,38,20,.55)"; x.lineWidth = 2.4;
     for (let i = 0; i < 30; i++){
       let cxp = rnd() * w, cyp = rnd() * h;
       x.beginPath(); x.moveTo(cxp, cyp);
@@ -6428,178 +6648,152 @@ function buildKonohaScene(){
   ground.receiveShadow = true;
   scene.add(ground);
 
-  /* ---- the Hokage Rock: a mauve-grey cliff across the north end
-     (Slugfest's tint — it separates the monument from the warm village),
-     five carved faces watching over everything. The faces are REAL
-     SCULPTED RELIEFS in the Fortnite register — clean, chunky, rounded
-     stylised forms in warm pale stone, each Hokage with his (and her)
-     own silhouette and features — standing proud of a smooth carved
-     wall panel, so they read as the series' monument from the gate,
-     not as masks stamped into the cliff's blocky rock texture. ---- */
-  const cliffMat = stoneMatT(0xB4A6C4, 6, 2.4);
-  const cliff = box(152, 30, 10, cliffMat, 0, 15, -64);
+  /* ---- the Hokage Rock: a huge ORANGE stratified cliff across the
+     north end, the Rise of a Ninja backdrop — banded rust-orange rock
+     with dark strata seams, rising straight behind the Residence
+     complex. The five faces are PAINTED INTO the cliff face as carved
+     relief (see kvFacesTexture below): at street distance a painted
+     face with hard carved line work reads as the monument, where the
+     sculpted-primitive reliefs never did — and it costs one plane
+     instead of ~160 meshes. ---- */
+  const cliffTexBase = canvasTex(1024, 512, (x, w, h) => {
+    const bands = ["#BE5E27", "#D2732F", "#AE5222", "#DE8F45", "#C4672F", "#9C4A20", "#D37F3C", "#BE5E27"];
+    let by = 0, bi = 0;
+    while (by < h){
+      const bh = 26 + rnd() * 54;
+      x.fillStyle = bands[bi++ % bands.length]; x.fillRect(0, by, w, bh + 2);
+      const g = x.createLinearGradient(0, by, 0, by + bh);
+      g.addColorStop(0, "rgba(255,220,170,.16)"); g.addColorStop(0.75, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(70,30,8,.28)");
+      x.fillStyle = g; x.fillRect(0, by, w, bh + 2);
+      x.fillStyle = "rgba(66,30,10,.65)"; x.fillRect(0, by + bh - 2, w, 2.6);   // the strata seam
+      for (let i = 0; i < 26; i++){   // pocks and short cracks inside the band
+        x.fillStyle = "rgba(80,38,12,.18)";
+        x.fillRect(rnd() * w, by + rnd() * bh, 8 + rnd() * 42, 2 + rnd() * 3);
+      }
+      by += bh;
+    }
+    x.strokeStyle = "rgba(70,32,10,.4)"; x.lineWidth = 2.2;
+    for (let i = 0; i < 34; i++){
+      let cxp = rnd() * w, cyp = rnd() * h;
+      x.beginPath(); x.moveTo(cxp, cyp);
+      for (let s = 0; s < 4; s++){ cxp += (rnd() - 0.5) * 26; cyp += 14 + rnd() * 26; x.lineTo(cxp, cyp); }
+      x.stroke();
+    }
+    for (let i = 0; i < 2400; i++){
+      x.fillStyle = rnd() < 0.5 ? "rgba(90,42,14,.08)" : "rgba(255,226,180,.08)";
+      x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.6, 0, Math.PI * 2); x.fill();
+    }
+  });
+  const cliffMat = TM(rep(cliffTexBase.clone(), 3, 1), 0xffffff);
+  const cliff = box(152, 34, 10, cliffMat, 0, 17, -64);
   KV.occl.push(cliff);
   /* strata ledges stay ABOVE and BELOW the face band — never across it */
-  [[29.2, 0.6], [9.5, 0.8], [5.5, 0.65]].forEach(([ly, ld]) => {
-    box(152, 0.5, ld, stoneMatT(0x9A86B0, 6, 0.5), 0, ly, -58.9 + ld / 2);
+  const ledgeMat = TM(rep(cliffTexBase.clone(), 3, 0.16), 0xE8C9A8);
+  [[32.6, 0.6], [10.6, 0.8], [6.2, 0.65]].forEach(([ly, ld]) => {
+    box(152, 0.5, ld, ledgeMat, 0, ly, -58.9 + ld / 2);
   });
-  /* the smooth carved wall the reliefs are cut into: plain warm stone,
-     almost no texture noise, a tone DARKER than the faces so every
-     relief separates from the rock behind it by value, not just shape */
-  box(146, 19.5, 1.1, T(0xAC9C7E), 0, 19.8, -58.75);
-  box(152, 3, 4.4, stoneMatT(0xA79CAE, 6, 1), 0, 1.5, -57.6);   // talus at the foot
+  box(152, 3, 4.4, stoneMatT(0xC99A68, 6, 1), 0, 1.5, -57.6);   // talus at the foot
   [[-34, -55.8, 1.4], [-18, -56.2, 0.9], [16, -55.9, 1.2], [30, -56.3, 0.85], [-4, -56, 0.7], [24, -55.6, 0.6]].forEach(([bx, bz, bs]) => {
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(bs, 0), stoneMatT(0xA79CAE, 1, 1));
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(bs, 0), stoneMatT(0xC99A68, 1, 1));
     b.position.set(bx, bs * 0.45, bz); b.rotation.set(bx, bz, bx * 2);
     b.castShadow = true; b.receiveShadow = true;
     scene.add(b);
   });
-  box(152, 0.8, 11, T(0x69AC4C), 0, 30.2, -64.5);  // grassy top
+  box(152, 0.8, 11, T(0x69AC4C), 0, 34.2, -64.5);  // grassy top
   block(0, -60, 76, 4);
-  /* Sculpted relief faces — REAL carved stone, not smooth plastic:
-     every part carries a pale stone texture (grain, strata, chisel
-     speckle painted into the canvas) so the toon bands break over a
-     stony surface, the relief stands much prouder of the wall than the
-     old flattened version, hair is a clearly darker stone than skin,
-     and the recesses are cut deep and near-black so eyes, mouths and
-     hair grooves read from the gate. A raking fill light (above) rakes
-     across them for the same reason. Every Hokage is built from his
-     own parts — no shared mask. A dark silhouette shell sits a breath
-     behind each head, cutting the carved outline that separates the
-     relief from the wall. */
-  const faceStoneTex = canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = "#E7D9BC"; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 46; i++){
-      const bx = rnd() * w, by = rnd() * h, bw2 = 30 + rnd() * 90, bh2 = 20 + rnd() * 54;
-      const l = 74 + rnd() * 12;
-      x.fillStyle = "hsl(40,30%," + l + "%)";
-      x.fillRect(bx, by, bw2, bh2);
-      x.fillStyle = "rgba(255,250,238,.14)"; x.fillRect(bx, by, bw2, 3);
-      x.fillStyle = "rgba(70,54,30,.16)"; x.fillRect(bx, by + bh2 - 4, bw2, 4);
-    }
-    x.strokeStyle = "rgba(84,66,38,.4)"; x.lineWidth = 1.6;
-    for (let i = 0; i < 16; i++){
-      let cxp = rnd() * w, cyp = rnd() * h;
-      x.beginPath(); x.moveTo(cxp, cyp);
-      for (let s = 0; s < 4; s++){ cxp += (rnd() - 0.5) * 30; cyp += rnd() * 24; x.lineTo(cxp, cyp); }
-      x.stroke();
-    }
-    for (let i = 0; i < 1400; i++){
-      x.fillStyle = rnd() < 0.5 ? "rgba(80,62,34,.08)" : "rgba(255,250,238,.09)";
-      x.beginPath(); x.arc(rnd() * w, rnd() * h, 0.8 + rnd() * 2, 0, Math.PI * 2); x.fill();
-    }
+  /* The five faces, painted as carved relief into one wide texture
+     laid over the cliff's face band. Each Hokage is drawn in pale
+     carved stone — a step lighter than the orange rock — with the
+     carving faked the way the games fake it: a dark recess copy offset
+     down-left behind every form (the shadow the cut throws), hard
+     dark-brown line work for brows, eyes, nose and mouth, and each
+     man's own hair silhouette on top. From the gate the band reads as
+     five faces cut into the cliff, not pasted on it. */
+  const kvFacesTex = canvasTex(2048, 512, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    const ink = "#40260E", deep = "rgba(52,26,8,.68)";
+    const faceGrad = (cx) => {
+      const g = x.createLinearGradient(cx, 40, cx, 470);
+      g.addColorStop(0, "#F0E2C4"); g.addColorStop(0.55, "#E4D2A8"); g.addColorStop(1, "#CDB383");
+      return g;
+    };
+    const drawFace = (kind, cx) => {
+      const cy = 250, fw = 148, fh = 178;   // face half-width / half-height
+      x.save(); x.translate(cx, cy);
+      const shapes = (fill, ox, oy) => {
+        x.save(); x.translate(ox, oy); x.fillStyle = fill;
+        /* hair mass behind the face — silhouette differs per Hokage */
+        x.beginPath();
+        if (kind === 1){ x.ellipse(0, -fh * 0.28, fw * 1.14, fh * 1.06, 0, Math.PI, 0); x.rect(-fw * 1.14, -fh * 0.28, fw * 0.3, fh * 1.5); x.rect(fw * 0.84, -fh * 0.28, fw * 0.3, fh * 1.5); x.rect(-fw * 1.14, -fh * 0.28, fw * 2.28, fh * 0.5); }
+        else if (kind === 2){ x.moveTo(-fw * 1.05, -fh * 0.1); for (let i = 0; i < 5; i++){ x.lineTo(-fw * 1.05 + (i * 2 + 1) * fw * 0.21, -fh * (1.06 - (i % 2) * 0.16)); x.lineTo(-fw * 1.05 + (i * 2 + 2) * fw * 0.21, -fh * 0.24); } x.lineTo(fw * 1.05, fh * 0.3); x.lineTo(-fw * 1.05, fh * 0.3); }
+        else if (kind === 3){ x.ellipse(0, -fh * 0.34, fw * 1.08, fh * 0.94, 0, Math.PI, 0); x.rect(-fw * 1.08, -fh * 0.34, fw * 2.16, fh * 0.42); }
+        else if (kind === 4){ x.moveTo(-fw * 1.12, 0); for (let i = 0; i < 6; i++){ x.lineTo(-fw * 1.12 + (i * 2 + 1) * fw * 0.19, -fh * (1.18 - (i % 2) * 0.2)); x.lineTo(-fw * 1.12 + (i * 2 + 2) * fw * 0.19, -fh * 0.18); } x.lineTo(fw * 1.12, fh * 0.42); x.lineTo(fw * 0.8, fh * 0.42); x.lineTo(fw * 0.86, -fh * 0.2); x.lineTo(-fw * 0.86, -fh * 0.2); x.lineTo(-fw * 0.8, fh * 0.42); }
+        else { x.ellipse(0, -fh * 0.3, fw * 1.1, fh * 1.0, 0, Math.PI, 0); x.rect(-fw * 1.1, -fh * 0.3, fw * 0.26, fh * 1.28); x.rect(fw * 0.84, -fh * 0.3, fw * 0.26, fh * 1.28); }
+        x.fill();
+        /* the face itself: forehead, cheeks, tapered jaw */
+        x.beginPath();
+        x.moveTo(-fw * 0.92, -fh * 0.52);
+        x.quadraticCurveTo(0, -fh * 1.02, fw * 0.92, -fh * 0.52);
+        x.quadraticCurveTo(fw * 0.98, fh * 0.18, fw * 0.52, fh * 0.62);
+        x.quadraticCurveTo(fw * 0.3, fh * 0.94, 0, fh * 0.98);
+        x.quadraticCurveTo(-fw * 0.3, fh * 0.94, -fw * 0.52, fh * 0.62);
+        x.quadraticCurveTo(-fw * 0.98, fh * 0.18, -fw * 0.92, -fh * 0.52);
+        x.fill();
+        if (kind === 3){   /* Hiruzen's beard mass around the jaw */
+          x.beginPath();
+          x.moveTo(-fw * 0.78, fh * 0.3); x.quadraticCurveTo(0, fh * 1.24, fw * 0.78, fh * 0.3);
+          x.quadraticCurveTo(fw * 0.5, fh * 0.78, 0, fh * 0.8); x.quadraticCurveTo(-fw * 0.5, fh * 0.78, -fw * 0.78, fh * 0.3);
+          x.fill();
+        }
+        x.restore();
+      };
+      shapes(deep, -9, 12);                       // the recess shadow the carving throws
+      shapes(faceGrad(cx), 0, 0);
+      /* hair tone over the hair mass, face tone kept: repaint hair zone darker */
+      x.save();
+      x.beginPath(); x.rect(-fw * 1.2, -fh * 1.3, fw * 2.4, fh * 0.98); x.clip();
+      shapes("#B08247", 0, 0);
+      x.restore();
+      if (kind === 3){ const tg = x; tg.fillStyle = "#B08247"; tg.beginPath(); tg.arc(0, -fh * 1.06, fw * 0.3, 0, Math.PI * 2); tg.fill(); }  // topknot
+      if (kind === 5){   /* Tsunade's two front tails */
+        x.fillStyle = "#B08247";
+        [-0.82, 0.82].forEach(s => { x.beginPath(); x.moveTo(s * fw - 16, fh * 0.5); x.lineTo(s * fw + 16, fh * 0.5); x.lineTo(s * fw + 4, fh * 1.28); x.lineTo(s * fw - 10, fh * 1.28); x.closePath(); x.fill(); });
+      }
+      /* ---- carved features: hard dark line work ---- */
+      x.strokeStyle = ink; x.fillStyle = ink; x.lineCap = "round";
+      const browY = -fh * 0.16;
+      x.lineWidth = 14;
+      const browTilt = kind === 2 ? 14 : kind === 3 ? 6 : 3;
+      [-1, 1].forEach(s => {
+        x.beginPath(); x.moveTo(s * fw * 0.16, browY + browTilt * (s < 0 ? 1 : 1) * (kind === 2 ? -1 : 0));
+        x.lineTo(s * fw * 0.78, browY + (kind === 2 ? -browTilt : 2)); x.stroke();
+        /* the eye: a deep almond recess under the brow */
+        x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.17, fw * 0.24, fh * 0.09, s * (kind === 2 ? 0.1 : 0.03), 0, Math.PI * 2); x.fill();
+        x.lineWidth = 7; x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.13, fw * 0.26, fh * 0.11, s * 0.03, Math.PI * 1.08, Math.PI * 1.92); x.stroke(); x.lineWidth = 14;
+      });
+      if (kind === 1 || kind === 5){ x.fillRect(-3, -fh * 0.98, 6, fh * 0.34); }   // centre part
+      if (kind === 5){ x.save(); x.translate(0, -fh * 0.52); x.rotate(Math.PI / 4); x.fillRect(-13, -13, 26, 26); x.restore(); }   // the diamond
+      if (kind === 2){ [-0.72, 0.72].forEach(s => x.fillRect(s * fw - 4, fh * 0.14, 8, fh * 0.4)); }   // Tobirama's cheek marks
+      /* nose: bridge shadow, tip, nostril line */
+      x.lineWidth = 7;
+      x.beginPath(); x.moveTo(fw * 0.09, browY + fh * 0.3); x.lineTo(fw * 0.13, fh * 0.42); x.stroke();
+      x.beginPath(); x.moveTo(-fw * 0.16, fh * 0.52); x.quadraticCurveTo(0, fh * 0.6, fw * 0.16, fh * 0.52); x.stroke();
+      /* mouth: one carved line, width per Hokage */
+      const mw = [0, 0.34, 0.28, 0.2, 0.26, 0.22][kind];
+      x.lineWidth = 10;
+      x.beginPath(); x.moveTo(-fw * mw, fh * 0.72); x.quadraticCurveTo(0, fh * (kind === 3 ? 0.7 : 0.75), fw * mw, fh * 0.72); x.stroke();
+      if (kind === 3){ [-0.2, 0.2].forEach(s => { x.lineWidth = 6; x.beginPath(); x.ellipse(s * fw, fh * 0.62, fw * 0.15, fh * 0.06, 0, 0, Math.PI * 2); x.fill(); }); }  // moustache masses
+      /* chisel speckle so the stone bands break over the faces too */
+      x.fillStyle = "rgba(90,60,26,.10)";
+      for (let i = 0; i < 130; i++){ x.beginPath(); x.arc((rnd() - 0.5) * fw * 2, (rnd() - 0.5) * fh * 2, 1 + rnd() * 3, 0, Math.PI * 2); x.fill(); }
+      x.restore();
+    };
+    [-28, -14, 0, 14, 28].forEach((fx, i) => drawFace(i + 1, (fx / 76 + 0.5) * w));
   });
-  const faceMat = TM(faceStoneTex, 0xF7EDD4), hairMat = TM(rep(faceStoneTex.clone(), 1, 1), 0xB99F74),
-        shadeMat = TM(rep(faceStoneTex.clone(), 1, 1), 0x9A8560),
-        faceDark = T(0x241E30), haloMat = T(0x5F4E33);
-  const face = (kind, fx) => {
-    const g = new THREE.Group();
-    const add = (geo, mat, px, py, pz, sx, sy, sz, rz, rx) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(px, py, pz);
-      if (sx != null) m.scale.set(sx, sy, sz);
-      if (rz) m.rotation.z = rz;
-      if (rx) m.rotation.x = rx;
-      m.castShadow = true; m.receiveShadow = true;
-      g.add(m); return m;
-    };
-    const S = (r, w, h) => new THREE.SphereGeometry(r, w || 20, h || 14);
-    /* carved outline shell + the bust the head sits on */
-    add(S(1), haloMat, 0, 0.04, -0.16, 1.42, 1.68, 0.7);
-    add(new THREE.CylinderGeometry(0.92, 1.3, 0.85, 14), shadeMat, 0, -1.78, 0.02);
-    add(S(1), faceMat, 0, -1.62, 0.18, 1.28, 0.5, 0.6);            // shoulders / collar mass
-    /* the head: cranium, tapered jaw, chin, cheeks, ears */
-    add(S(1), faceMat, 0, 0.12, 0, 1.24, 1.5, 0.88);
-    add(S(1), faceMat, 0, -0.78, 0.22, 1.02, 0.92, 0.74);
-    add(S(0.42), faceMat, 0, -1.42, 0.34, 1.15, 0.8, 0.8);          // chin
-    add(S(0.5), faceMat, -0.62, -0.62, 0.52, 1, 0.9, 0.7);          // cheeks
-    add(S(0.5), faceMat, 0.62, -0.62, 0.52, 1, 0.9, 0.7);
-    add(S(0.3), faceMat, -1.28, -0.12, 0.02, 0.5, 1, 0.65);         // ears
-    add(S(0.3), faceMat, 1.28, -0.12, 0.02, 0.5, 1, 0.65);
-    /* brow ridge — one strong carved bar, angled per expression below */
-    const brow = add(S(1), faceMat, 0, 0.42, 0.8, 1.04, 0.3, 0.42);
-    /* the nose: bridge running down from the brow, tip, nostril shadow */
-    add(new THREE.BoxGeometry(0.3, 0.78, 0.3), faceMat, 0, -0.06, 1.02, 1, 1, 1, 0, 0.1);
-    add(S(0.24), faceMat, 0, -0.48, 1.14, 1, 0.85, 0.95);
-    add(new THREE.BoxGeometry(0.34, 0.07, 0.06), faceDark, 0, -0.66, 1.12);
-    /* eyes: deep-cut dark almond recesses under carved lids — the
-       monument's eyes are shadow, and the shadow is what reads */
-    const eye = (side, tilt, y) => {
-      add(S(0.3), faceDark, side * 0.47, y == null ? 0.1 : y, 0.86, 1.25, 0.42, 0.5, side * tilt);
-      add(S(0.3), faceMat, side * 0.47, (y == null ? 0.1 : y) + 0.17, 0.8, 1.35, 0.3, 0.45, side * tilt);
-    };
-    /* mouth: a single carved line, width set per Hokage below */
-    const mouth = (w2, y, curve) => {
-      add(new THREE.BoxGeometry(w2, 0.075, 0.06), faceDark, 0, y == null ? -1.06 : y, 0.96);
-      if (curve) add(S(0.16), faceMat, 0, (y == null ? -1.06 : y) - 0.09, 0.82, 1.3, 0.55, 0.5);
-    };
-    if (kind === 1){          /* HASHIRAMA — calm, long straight hair */
-      eye(-1, -0.06); eye(1, 0.06); mouth(0.52);
-      add(S(1), hairMat, 0, 1.06, -0.1, 1.34, 0.78, 0.95);         // smooth cap
-      add(new THREE.BoxGeometry(0.07, 0.5, 0.07), faceDark, 0, 1.3, 0.72); // centre part
-      add(S(0.5), hairMat, -1.24, -0.55, 0.1, 0.62, 2.6, 0.72);     // long locks to the chin
-      add(S(0.5), hairMat, 1.24, -0.55, 0.1, 0.62, 2.6, 0.72);
-      add(S(0.5), hairMat, 0, -0.3, -0.42, 1.5, 2.2, 0.6);          // back sheet of hair
-      add(S(1), hairMat, 0, 0.78, 0.52, 1.28, 0.34, 0.55);         // straight fringe line
-    } else if (kind === 2){   /* TOBIRAMA — stern, swept-back spikes */
-      brow.rotation.x = 0.08;
-      eye(-1, 0.22, 0.06); eye(1, -0.22, 0.06); mouth(0.44, -1.1); // brows angled in: stern
-      add(new THREE.BoxGeometry(0.08, 0.5, 0.05), faceDark, -0.78, -0.55, 0.8);  // cheek marks
-      add(new THREE.BoxGeometry(0.08, 0.5, 0.05), faceDark, 0.78, -0.55, 0.8);
-      for (let i = -2; i <= 2; i++){                               // hair swept up and back
-        const spike = add(new THREE.ConeGeometry(0.34, 1.25, 10), hairMat, i * 0.44, 1.62, -0.18 - Math.abs(i) * 0.06);
-        spike.rotation.x = -0.5; spike.rotation.z = -i * 0.16;
-      }
-      add(S(1), hairMat, 0, 1.14, -0.16, 1.32, 0.62, 0.92);
-      add(S(0.4), hairMat, -1.22, 0.28, 0.08, 0.55, 1.25, 0.65);   // sideburn masses
-      add(S(0.4), hairMat, 1.22, 0.28, 0.08, 0.55, 1.25, 0.65);
-      add(S(0.55), shadeMat, 0, -1.66, 0.3, 1.5, 0.62, 0.62);      // high fur collar of his armour
-      add(S(0.4), shadeMat, -0.72, -1.5, 0.3, 0.8, 0.75, 0.6);
-      add(S(0.4), shadeMat, 0.72, -1.5, 0.3, 0.8, 0.75, 0.6);
-    } else if (kind === 3){   /* HIRUZEN — the old man: beard, lines */
-      eye(-1, -0.14, 0.04); eye(1, 0.14, 0.04);                    // heavy, drooped lids
-      add(new THREE.BoxGeometry(0.62, 0.06, 0.05), faceDark, -0.47, 0.34, 0.9, 1, 1, 1, -0.14);
-      add(new THREE.BoxGeometry(0.62, 0.06, 0.05), faceDark, 0.47, 0.34, 0.9, 1, 1, 1, 0.14);
-      add(S(1), hairMat, 0, 1.02, -0.22, 1.3, 0.6, 0.9);           // thin top, hair at the sides
-      add(S(0.42), hairMat, -1.26, 0.42, -0.05, 0.6, 1.15, 0.65);
-      add(S(0.42), hairMat, 1.26, 0.42, -0.05, 0.6, 1.15, 0.65);
-      add(S(0.5), hairMat, -0.55, -0.98, 0.62, 0.85, 1.05, 0.6);    // the beard, framing the mouth
-      add(S(0.5), hairMat, 0.55, -0.98, 0.62, 0.85, 1.05, 0.6);
-      const goatee = add(new THREE.ConeGeometry(0.42, 1.05, 12), hairMat, 0, -1.62, 0.6);
-      goatee.rotation.x = Math.PI - 0.12;
-      add(S(0.22), hairMat, -0.2, -0.88, 0.92, 1.05, 0.55, 0.55);  // moustache
-      add(S(0.22), hairMat, 0.2, -0.88, 0.92, 1.05, 0.55, 0.55);
-      mouth(0.3, -1.0);
-      add(S(0.3), faceMat, 0, 1.58, -0.1, 0.85, 0.55, 0.7);        // his topknot
-    } else if (kind === 4){   /* MINATO — young, the great spiky crown */
-      eye(-1, -0.05, 0.14); eye(1, 0.05, 0.14); mouth(0.4, -1.02);
-      for (let i = -3; i <= 3; i++){                               // tall flame-like spikes
-        const spike = add(new THREE.ConeGeometry(0.36, 1.32 - Math.abs(i) * 0.12, 10), hairMat, i * 0.4, 1.66, -0.08);
-        spike.rotation.z = -i * 0.2; spike.rotation.x = -0.14;
-      }
-      add(S(1), hairMat, 0, 1.2, -0.08, 1.36, 0.66, 0.95);
-      add(S(0.42), hairMat, -1.26, -0.28, 0.16, 0.58, 1.9, 0.66);  // long locks framing the face
-      add(S(0.42), hairMat, 1.26, -0.28, 0.16, 0.58, 1.9, 0.66);
-      add(S(0.3), hairMat, -0.62, 0.86, 0.6, 0.75, 1.0, 0.5, 0.5); // fringe points over the brow
-      add(S(0.3), hairMat, 0.62, 0.86, 0.6, 0.75, 1.0, 0.5, -0.5);
-    } else {                  /* TSUNADE — centre part, tails, diamond */
-      eye(-1, -0.05, 0.1); eye(1, 0.05, 0.1); mouth(0.34, -1.04);
-      add(S(1), hairMat, 0, 1.12, -0.1, 1.33, 0.72, 0.94);
-      add(new THREE.BoxGeometry(0.07, 0.46, 0.07), faceDark, 0, 1.34, 0.74); // centre part
-      const dia = add(new THREE.BoxGeometry(0.2, 0.2, 0.06), faceDark, 0, 0.88, 0.9);
-      dia.rotation.z = Math.PI / 4;                                // the forehead diamond
-      add(S(0.4), hairMat, -1.2, 0.1, 0.05, 0.6, 1.5, 0.65);
-      add(S(0.4), hairMat, 1.2, 0.1, 0.05, 0.6, 1.5, 0.65);
-      const tailL = add(new THREE.ConeGeometry(0.3, 1.7, 10), hairMat, -0.98, -1.55, 0.42);
-      tailL.rotation.x = Math.PI; tailL.rotation.z = 0.16;         // her two front tails
-      const tailR = add(new THREE.ConeGeometry(0.3, 1.7, 10), hairMat, 0.98, -1.55, 0.42);
-      tailR.rotation.x = Math.PI; tailR.rotation.z = -0.16;
-    }
-    g.position.set(fx, 20.3, -58.05);
-    g.scale.set(3.95, 3.95, 3.3);   // deep relief: the forms stand well proud of the carved wall, so light and shadow model them like the series' monument — the old 2.7 depth squashed them toward a billboard
-    scene.add(g);
-  };
-  face(1, -28); face(2, -14); face(3, 0); face(4, 14); face(5, 28);
+  const kvFaces = new THREE.Mesh(new THREE.PlaneGeometry(76, 15),
+    new THREE.MeshToonMaterial({ map: kvFacesTex, transparent: true, gradientMap: ramp }));
+  kvFaces.position.set(0, 20.3, -58.92);
+  scene.add(kvFaces);
   /* ANBU HQ: a dark doorway cut into the cliff foot, east of the Residence */
   const anbuDoor = box(2.2, 3.4, 0.4, T(0x14100C), 16, 1.7, -58.6);
   anbuDoor.castShadow = false;
@@ -6620,18 +6814,61 @@ function buildKonohaScene(){
   });
 
   /* ---- the administration cluster at the monument's foot ---- */
-  /* Hokage Residence: round, red roof, the 火 sign — dead center */
+  /* The Hokage Residence COMPLEX, Rise of a Ninja style: the round
+     main tower dead center under the faces, wrapped in stacked tiers
+     of rust-red roofs laid at slight angles, two cylindrical side
+     towers with their own red caps, water tanks riding the upper
+     tier, and exposed pipes running down the walls. Same footprint,
+     same collision block — a bigger, busier silhouette in the same
+     ground it always stood on. */
   const hokBody = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.9, 5.2, 20), plasterMat(0xF2E3C2));
   hokBody.position.set(0, 2.6, -47); hokBody.castShadow = true; hokBody.receiveShadow = true;
   scene.add(hull(hokBody, 1.035)); KV.occl.push(hokBody);
-  const hokBase = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.5, 0.5, 20), stoneMatT(0xA79CAE, 5, 0.6));
+  const hokBase = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.5, 0.5, 20), stoneMatT(0xC99A68, 5, 0.6));
   hokBase.position.set(0, 0.25, -47); hokBase.receiveShadow = true; scene.add(hokBase);
   const hokBand = new THREE.Mesh(new THREE.CylinderGeometry(4.72, 4.78, 0.36, 20, 1, true), woodMatT(0x9A7A52, 8, 0.5));
   hokBand.position.set(0, 4.95, -47); scene.add(hokBand);
-  const hokRoof = new THREE.Mesh(new THREE.ConeGeometry(6.3, 3.3, 20), roofMatT(0xD88A76, 9, 2));
-  hokRoof.position.set(0, 6.85, -47); hokRoof.castShadow = true; scene.add(hull(hokRoof, 1.03));
-  const hokEave = new THREE.Mesh(new THREE.CylinderGeometry(6.32, 6.32, 0.14, 20), woodMatT(0x8A6238, 8, 0.4));
-  hokEave.position.set(0, 5.28, -47); scene.add(hokEave);
+  const rustRoof = (r, hgt) => roofMatT(0xB9512F, Math.max(3, Math.round(r * 1.4)), 1.6);
+  /* tier one: a wide rust-red roof slab over the main drum, tipped a
+     breath off level like the game's stacked metal roofs */
+  const hokRoof1 = new THREE.Mesh(new THREE.ConeGeometry(6.35, 1.7, 20), rustRoof(6.35));
+  hokRoof1.position.set(0, 6.0, -47); hokRoof1.rotation.z = 0.022; hokRoof1.castShadow = true; scene.add(hokRoof1);
+  const hokEave = new THREE.Mesh(new THREE.CylinderGeometry(6.38, 6.38, 0.14, 20), woodMatT(0x8A6238, 8, 0.4));
+  hokEave.position.set(0, 5.22, -47); scene.add(hokEave);
+  /* tier two: a smaller drum and its own red roof, stacked at a
+     different angle again */
+  const hokTier2 = new THREE.Mesh(new THREE.CylinderGeometry(3.55, 3.8, 2.3, 18), plasterMat(0xEFE2C2));
+  hokTier2.position.set(0, 7.6, -47); hokTier2.castShadow = true; hokTier2.receiveShadow = true; scene.add(hokTier2);
+  const hokRoof2 = new THREE.Mesh(new THREE.ConeGeometry(4.7, 1.5, 18), rustRoof(4.7));
+  hokRoof2.position.set(0, 9.45, -47); hokRoof2.rotation.z = -0.028; hokRoof2.rotation.y = 0.35; hokRoof2.castShadow = true; scene.add(hokRoof2);
+  /* tier three: the little crown drum and cap */
+  const hokTier3 = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.2, 1.7, 14), plasterMat(0xF2E3C2));
+  hokTier3.position.set(0, 10.6, -47); hokTier3.castShadow = true; scene.add(hokTier3);
+  const hokRoof3 = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.5, 14), rustRoof(2.9));
+  hokRoof3.position.set(0, 12.15, -47); hokRoof3.rotation.y = 0.8; hokRoof3.castShadow = true; scene.add(hokRoof3);
+  /* the two cylindrical side towers, red-capped, plumbing and all */
+  [-3.55, 3.55].forEach(tx => {
+    const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.5, 6.9, 12), plasterMat(0xE8D9B4));
+    tw.position.set(tx, 3.45, -46.6); tw.castShadow = true; tw.receiveShadow = true; scene.add(tw); KV.occl.push(tw);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.85, 1.1, 12), rustRoof(1.85));
+    cap.position.set(tx, 7.45, -46.6); cap.rotation.y = tx; cap.castShadow = true; scene.add(cap);
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6.4, 6), T(0x4A4238));
+    pipe.position.set(tx + (tx < 0 ? -1.44 : 1.44), 3.2, -46.6); scene.add(pipe);
+  });
+  /* water tanks riding the second tier's roof, like the reference */
+  [-2.3, 2.3].forEach(tx => {
+    const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.05, 10), woodMatT(0xA8895E, 2, 1));
+    tk.position.set(tx, 9.35, -48.3); tk.castShadow = true; scene.add(tk);
+    const tkCap = new THREE.Mesh(new THREE.ConeGeometry(0.66, 0.4, 10), rustRoof(0.66));
+    tkCap.position.set(tx, 10.05, -48.3); scene.add(tkCap);
+  });
+  /* exposed pipes down the main drum's face */
+  [-1.9, 1.9].forEach(px => {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 4.9, 6), T(0x4A4238));
+    pipe.position.set(px, 2.55, -42.28); scene.add(pipe);
+    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.7, 6), T(0x4A4238));
+    elbow.rotation.z = Math.PI / 2; elbow.position.set(px * 0.82, 4.98, -42.28); scene.add(elbow);
+  });
   for (let i = 0; i < 5; i++){
     const a = (i - 2) * 0.5;
     const win = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.08), lanternMat);
@@ -6672,7 +6909,7 @@ function buildKonohaScene(){
      Footprint, height, roof and dressing vary independently, so no two
      neighbours read as the same box. Dressing lives on the street face
      (local +z, turned by ry). ---- */
-  const roofTints = [0xB0512F, 0x55606E, 0x3E7C68, 0xB0512F, 0x8A5A3A, 0x55606E];
+  const roofTints = [0xB0512F, 0xA84A2C, 0xB0512F, 0x55606E, 0x9C4A30, 0x3E7C68];   // rust-red is the village's default roof language (the reference's layered metal reds), blue-grey and teal as accents
   const awnCols = ["#D96F32", "#3A5F9E", "#C23A24", "#D9A03C", "#5D7F4A", "#B3402E"];
   const bannerWords = ["木ノ葉", "忍者", "火影", "一楽"];
   let kvAlt = 0;
@@ -6688,9 +6925,21 @@ function buildKonohaScene(){
     const found = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.24, 0.55, hd + 0.24), stoneMatT(0xA79CAE, 3, 0.5));
     found.position.y = 0.27; found.receiveShadow = true; grp.add(found);
     const roofH = Math.min(2.1, hh * 0.44);
-    const roof = gableRoof(hw + 0.9, hd + 0.75, roofH, roofMatT(opts.roof || roofTints[n % roofTints.length], 2.4, 1.7), woodMatT(0x6E5136, 1, 0.3));
+    const roofTint = opts.roof || roofTints[n % roofTints.length];
+    const roof = gableRoof(hw + 0.9, hd + 0.75, roofH, roofMatT(roofTint, 2.4, 1.7), woodMatT(0x6E5136, 1, 0.3));
     roof.position.y = hh - 0.02;
     grp.add(roof);
+    if (n % 3 === 1){   /* a second, smaller roof stacked on the first at a slight angle — the layered-roof silhouette all over the reference village */
+      const cap2 = gableRoof(hw * 0.58, hd * 0.6, roofH * 0.52, roofMatT(roofTint, 1.6, 1.2), woodMatT(0x6E5136, 1, 0.3));
+      cap2.position.y = hh + roofH * 0.82; cap2.rotation.y = 0.05;
+      grp.add(cap2);
+    }
+    if (n % 4 === 2){   /* rooftop water tank + the pipe that feeds it, straight off the reference's skyline clutter */
+      const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.85, 9), woodMatT(0xA8895E, 2, 1));
+      tk.position.set(hw * 0.24, hh + roofH * 0.62, 0); tk.castShadow = true; grp.add(tk);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, hh * 0.9, 5), T(0x4A4238));
+      pipe.position.set(hw / 2 + 0.06, hh * 0.45, hd * 0.2); grp.add(pipe);
+    }
     const beamMat = woodMatT(0x8A6238, 2, 0.4);
     const eave = new THREE.Mesh(new THREE.BoxGeometry(hw + 1.0, 0.1, 0.55), beamMat);
     eave.position.set(0, hh - 0.05, hd / 2 + 0.22); grp.add(eave);
@@ -7074,7 +7323,7 @@ function buildKonohaScene(){
      outside, and cap the monument. ---- */
   const treeSpots = [];
   const addTree = (tx, tz, s, y) => treeSpots.push({ x: tx, z: tz, s: s || 1, y: y || 0 });
-  [[-30, -58.5], [-14, -59], [8, -58.5], [22, -59], [36, -58.5], [-44, -58], [52, -58.5]].forEach(([tx, tz]) => addTree(tx, tz, 1.25, 30.4));
+  [[-30, -58.5], [-14, -59], [8, -58.5], [22, -59], [36, -58.5], [-44, -58], [52, -58.5]].forEach(([tx, tz]) => addTree(tx, tz, 1.25, 34.4));
   [[3.9, 56], [-3.9, 50], [3.9, 40], [-3.9, 33], [3.9, 24], [-3.9, 10], [3.9, 3], [-3.9, -8], [3.9, -14], [-3.9, -30],
    [-7.5, -33], [7.5, -33], [-14.5, -36], [14.5, -38], [-28, -12], [28, 18], [-28, 36], [27, -32],
    [-38, 6], [-30, -10], [-42, -6], [-36, -14], [-44, 14], [-40, 22], [-52, -2], [-56, 16],
@@ -7151,6 +7400,39 @@ function buildKonohaScene(){
       });
     }
   });
+  /* a second pole run along the shopping cross street, wires sagging
+     east–west — the reference's streets are webbed with them */
+  const crossTops = [];
+  [-44, -26, 26, 44].forEach((px, i) => {
+    const side = i % 2 ? 14.6 : 21.4;
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7, 8), poleMat);
+    post.position.y = 3.5; post.castShadow = true; g.add(post);
+    [6.2, 5.6].forEach(cy => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 1.6), poleMat);
+      arm.position.y = cy; arm.castShadow = true; g.add(arm);
+    });
+    lantern(g, 0.14, 5.1, 0.6, 1);
+    g.position.set(px, 0, side);
+    scene.add(g);
+    crossTops.push(new THREE.Vector3(px, 6.2, side));
+    block(px, side, 0.3, 0.3);
+  });
+  crossTops.sort((a, b) => a.x - b.x);
+  for (let i = 0; i + 1 < crossTops.length; i++){
+    if (crossTops[i + 1].x - crossTops[i].x > 30) continue;   // no wire leaps the main street gap
+    [-0.65, 0.65].forEach(az => {
+      const pts = [];
+      for (let s2 = 0; s2 <= 10; s2++){
+        const t = s2 / 10;
+        pts.push(new THREE.Vector3(
+          crossTops[i].x + (crossTops[i + 1].x - crossTops[i].x) * t,
+          crossTops[i].y - Math.sin(t * Math.PI) * 0.55,
+          crossTops[i].z + az + (crossTops[i + 1].z - crossTops[i].z) * t));
+      }
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+    });
+  }
   /* ---- the village wall and the main gate ---- */
   const wallMat = plasterMat(0xE9DCBE), wallRoof = roofMatT(0x55606E, 8, 1);
   const wallSeg = (cx, cz, len, ry) => {
@@ -7316,6 +7598,7 @@ function refreshKonohaHud(){
 }
 function konohaTick(dt){
   pollGamepad(dt);
+  adaptPR(KV, dt);
   const jy = jumpStep(KV.walk, dt);
   KV.t += dt;
   if (KV.portalMat) KV.portalMat.emissiveIntensity = 0.8 + Math.sin(KV.t * 2.1) * 0.22;
