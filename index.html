@@ -2651,7 +2651,7 @@ function buildGrandWorld(){
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
   const camera = new THREE.PerspectiveCamera(58, 1.5, 0.1, 160);
   camera.rotation.order = "YXZ";
-  GG = { renderer, camera, scene: null, hangGroup: null, pick: [], doorPick: [], wallPick: [], built: false,
+  GG = { renderer, camera, scene: null, hangGroup: null, seGroup: null, pick: [], doorPick: [], wallPick: [], built: false,
          pos: new THREE.Vector3(0, GG_EYE, 3.9), yaw: 0, pitch: 0, raf: 0, running: false,
          lookCur: new THREE.Vector3(0, 1.95, -5), camAnim: null };
   attachGrandInput(renderer.domElement);
@@ -2697,6 +2697,247 @@ function returnSignTexture(){
     x.textAlign = "left";
   });
 }
+/* ============ THE SE BLOOM — the set-completion room theme ============
+   SE only, by design: when all four SE cards hang in the SAME museum
+   room, that room blooms. The four pieces lose their frames and sit
+   frameless on the wall as four separate pieces — they never merge
+   into one picture. Each character's own art climbs out of the top of
+   their card as a solid strip in that card's own colours (indigo
+   Kakashi, violet Hinata, rose Sakura, crimson Temari — the palettes
+   of the scans themselves), carrying the gold kumo clouds and wave
+   lines the SE art shares, up the wall to the ceiling. The strips
+   stay separate on the walls; only overhead do the four colour
+   streams swirl together into ONE ceiling artwork, painted around
+   the room's skylight so the light still falls through its heart.
+   Take any one of the four down and the room settles back to normal:
+   frames, plain ceiling, no strips. Other tiers get their own
+   treatments later — nothing else triggers this. */
+const SE_SET = ["SE-1", "SE-2", "SE-3", "SE-4"];
+const SE_ART = {
+  "SE-1": { deep: "#131e36", mid: "#2c4a7c", pale: "#9db9dd", glow: "#d9e7f8" },   // Kakashi — indigo
+  "SE-2": { deep: "#22103f", mid: "#4c3385", pale: "#b3a1e2", glow: "#eee7fc" },   // Hinata — violet
+  "SE-3": { deep: "#570e26", mid: "#a52a52", pale: "#f09bb6", glow: "#ffdae5" },   // Sakura — rose
+  "SE-4": { deep: "#470f04", mid: "#9c2f16", pale: "#ef9455", glow: "#ffdcab" }    // Temari — crimson
+};
+const SE_GOLD = "#dcba77", SE_GOLD_D = "#a87f35", SE_CREAM = "#f7ecd2";
+const GG_SKY = { atrium: [0, 0, 5.6, 4.4], north: [0, -10.5, 4.8, 3.6], south: [0, 10.5, 4.8, 3.6],
+                 east: [13, 0, 3.6, 4.8], west: [-13, 0, 3.6, 4.8] };   // skylight x, z, w, d per room (as built in buildGrandHall)
+let ggSeRooms = [];          // rooms where the SE set currently stands complete
+let ggSeAnnounced = null;    // last room the bloom toast spoke for
+const seTexCache = {};
+function seRnd(seed){ let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+function seCompletedRooms(){
+  const found = {};
+  HANGINGS.forEach(h => {
+    const room = (MUSEUM_WALLS[h.wall] || {}).room;
+    if (!room) return;
+    h.ids.forEach(id => { if (SE_ART[id]) (found[room] = found[room] || new Set()).add(id); });
+  });
+  return Object.keys(GG_ROOMS).filter(r => found[r] && SE_SET.every(id => found[r].has(id)));
+}
+function isSeBloom(h){
+  return h.ids.length === 1 && !!SE_ART[h.ids[0]] &&
+    ggSeRooms.indexOf((MUSEUM_WALLS[h.wall] || {}).room) >= 0;
+}
+/* a gold kumo cloud, drawn the way the SE cards wear them: a puff of
+   overlapping arcs on a flattened base, cream spiral curls inside */
+function drawKumo(x, cx, cy, s, alpha){
+  x.save(); x.translate(cx, cy); x.scale(s, s); x.globalAlpha = alpha;
+  x.fillStyle = SE_GOLD;
+  [[-52, 10, 26], [-27, -13, 34], [3, -17, 37], [33, -9, 30], [57, 9, 22], [-2, 13, 34]].forEach(([px, py, r]) => {
+    x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+  });
+  x.fillRect(-76, 4, 152, 22);
+  x.fillStyle = SE_GOLD_D; x.fillRect(-76, 22, 152, 5);
+  x.strokeStyle = SE_CREAM; x.lineWidth = 5; x.lineCap = "round"; x.globalAlpha = alpha * 0.9;
+  [[-26, -4, 13], [24, -6, 11], [54, 8, 7]].forEach(([px, py, r]) => {
+    x.beginPath();
+    for (let a = 0; a <= Math.PI * 3.4; a += 0.35){
+      const rr = r * (1 - a / (Math.PI * 4.6));
+      const qx = px + Math.cos(a + 0.6) * rr, qy = py + Math.sin(a + 0.6) * rr * 0.78;
+      a === 0 ? x.moveTo(qx, qy) : x.lineTo(qx, qy);
+    }
+    x.stroke();
+  });
+  x.restore();
+}
+/* one character's strip: their colours flowing upward in wave ribbons,
+   gold clouds riding the current — drawn once per character, cached */
+function seStripTexture(id){
+  if (seTexCache[id]) return seTexCache[id];
+  const A = SE_ART[id], rnd = seRnd(id.charCodeAt(3) * 7919 + 131);
+  const tex = canvasTex(256, 1024, (x, w, h) => {
+    const g = x.createLinearGradient(0, h, 0, 0);
+    g.addColorStop(0, A.deep); g.addColorStop(0.5, A.mid); g.addColorStop(1, A.deep);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const rg = x.createRadialGradient(w / 2, h * 0.42, 20, w / 2, h * 0.42, h * 0.55);
+    rg.addColorStop(0, A.pale + "2e"); rg.addColorStop(1, A.pale + "00");
+    x.fillStyle = rg; x.fillRect(0, 0, w, h);
+    /* rising wave ribbons */
+    for (let k = 0; k < 7; k++){
+      const cx0 = 18 + k * 38 + rnd() * 16, amp = 9 + rnd() * 17, per = 260 + rnd() * 260, ph = rnd() * 6.28;
+      x.strokeStyle = (k % 3 === 2 ? A.glow : A.pale) + (k % 3 === 2 ? "59" : "40");
+      x.lineWidth = 6 + rnd() * 13; x.lineCap = "round";
+      x.beginPath();
+      for (let y = h + 20; y >= -20; y -= 18){
+        const px = cx0 + Math.sin(y / per * Math.PI * 2 + ph) * amp;
+        y === h + 20 ? x.moveTo(px, y) : x.lineTo(px, y);
+      }
+      x.stroke();
+    }
+    /* foam flecks drifting up */
+    x.fillStyle = A.glow;
+    for (let i = 0; i < 42; i++){
+      x.globalAlpha = 0.14 + rnd() * 0.3;
+      x.beginPath(); x.arc(rnd() * w, rnd() * h, 1.4 + rnd() * 2.6, 0, Math.PI * 2); x.fill();
+    }
+    x.globalAlpha = 1;
+    drawKumo(x, w * (0.3 + rnd() * 0.4), h * 0.82, 0.62 + rnd() * 0.2, 0.95);
+    drawKumo(x, w * (0.28 + rnd() * 0.44), h * 0.5, 0.5 + rnd() * 0.18, 0.9);
+    drawKumo(x, w * (0.3 + rnd() * 0.4), h * 0.18, 0.66 + rnd() * 0.2, 0.95);
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  seTexCache[id] = tex;
+  return tex;
+}
+/* the ceiling where the four strips meet: one swirling composition —
+   a colour stream pours in from each corner, gold clouds ride them,
+   and everything wheels around the skylight, which is cut clean out
+   of the painting so the room's own light falls through its centre */
+function seCeilingTexture(room){
+  const key = "ceil-" + room;
+  if (seTexCache[key]) return seTexCache[key];
+  const R = GG_ROOMS[room], rw = R.x2 - R.x1, rd = R.z2 - R.z1;
+  const cw = 1024, ch = Math.max(256, Math.round(1024 * rd / rw));
+  const sky = GG_SKY[room] || [0, 0, 4, 3];
+  const px = wx => ((wx - (R.x1 + R.x2) / 2) / rw + 0.5) * cw;
+  const py = wz => (0.5 - (wz - (R.z1 + R.z2) / 2) / rd) * ch;
+  const winX = px(sky[0]), winY = py(sky[1]);
+  const winW = (sky[2] + 0.4) / rw * cw, winH = (sky[3] + 0.4) / rd * ch;
+  const tex = canvasTex(cw, ch, (x, w, h) => {
+    const rnd = seRnd(room.length * 3313 + room.charCodeAt(0) * 977);
+    x.fillStyle = "#191021"; x.fillRect(0, 0, w, h);
+    const corners = [[0, 0], [w, 0], [w, h], [0, h]];
+    SE_SET.forEach((id, i) => {
+      const A = SE_ART[id], rg = x.createRadialGradient(corners[i][0], corners[i][1], 30, corners[i][0], corners[i][1], w * 0.72);
+      rg.addColorStop(0, A.mid); rg.addColorStop(0.55, A.deep); rg.addColorStop(1, A.deep + "00");
+      x.fillStyle = rg; x.fillRect(0, 0, w, h);
+    });
+    /* the four streams, each sweeping in from its corner in a pinwheel
+       curve — three passes: body, heart, foam line */
+    const cxm = w / 2, cym = h / 2;
+    SE_SET.forEach((id, i) => {
+      const A = SE_ART[id];
+      const [sx, sy] = corners[i];
+      const swirl = (i % 2 === 0 ? 1 : -1) * 0.42;
+      const mx = (sx + cxm) / 2 + (cym - sy) * swirl, my = (sy + cym) / 2 + (sx - cxm) * swirl;
+      const passes = [[150, A.mid, 0.5], [92, A.pale, 0.42], [38, A.glow, 0.5]];
+      passes.forEach(([lw, col, al]) => {
+        x.strokeStyle = col; x.globalAlpha = al; x.lineWidth = lw; x.lineCap = "round";
+        x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(mx, my, cxm, cym); x.stroke();
+      });
+      x.globalAlpha = 1;
+    });
+    /* wave filaments across the whole field */
+    for (let k = 0; k < 9; k++){
+      const A = SE_ART[SE_SET[k % 4]], y0 = rnd() * h, amp = 8 + rnd() * 20, per = 200 + rnd() * 240, ph = rnd() * 6.28;
+      x.strokeStyle = A.pale + "2b"; x.lineWidth = 3 + rnd() * 5;
+      x.beginPath();
+      for (let vx = -20; vx <= w + 20; vx += 22){
+        const vy = y0 + Math.sin(vx / per * Math.PI * 2 + ph) * amp;
+        vx === -20 ? x.moveTo(vx, vy) : x.lineTo(vx, vy);
+      }
+      x.stroke();
+    }
+    for (let i = 0; i < 7; i++)
+      drawKumo(x, rnd() * w, rnd() * h, 0.55 + rnd() * 0.5, 0.85);
+    /* the medallion ring around the skylight: gold, then the four
+       colours chasing each other in arcs */
+    const rr0 = Math.max(winW, winH) / 2;
+    [rr0 + 52, rr0 + 30].forEach((r, j) => {
+      x.strokeStyle = j ? SE_GOLD_D : SE_GOLD; x.lineWidth = j ? 7 : 10; x.globalAlpha = 0.9;
+      x.beginPath(); x.arc(cxm, cym, r, 0, Math.PI * 2); x.stroke();
+    });
+    x.globalAlpha = 1;
+    SE_SET.forEach((id, i) => {
+      x.strokeStyle = SE_ART[id].pale; x.lineWidth = 15; x.globalAlpha = 0.75; x.lineCap = "round";
+      x.beginPath(); x.arc(cxm, cym, rr0 + 41, i * Math.PI / 2 + 0.22, (i + 1) * Math.PI / 2 - 0.22); x.stroke();
+    });
+    x.globalAlpha = 1;
+    drawKumo(x, cxm - rr0 - 66, cym - rr0 * 0.4, 0.8, 0.95);
+    drawKumo(x, cxm + rr0 + 66, cym + rr0 * 0.4, 0.8, 0.95);
+    /* cut the skylight clean out of the painting, then gild its rim */
+    x.save();
+    x.globalCompositeOperation = "destination-out";
+    x.beginPath(); x.rect(winX - winW / 2, winY - winH / 2, winW, winH); x.fill();
+    x.restore();
+    x.strokeStyle = SE_GOLD; x.lineWidth = 9; x.globalAlpha = 0.95;
+    x.strokeRect(winX - winW / 2, winY - winH / 2, winW, winH);
+    x.globalAlpha = 1;
+  });
+  seTexCache[key] = tex;
+  return tex;
+}
+/* place a strip mesh against its piece: bottom edge on the card's top
+   edge, running up the wall from there (geometry is 1 tall, origin at
+   its bottom, so scale.y is the strip's true height) */
+function placeSeStrip(m, h){
+  const s = hangSize(h);
+  const topY = h.y + s.h / 2;
+  const stripH = Math.max(0.03, GG_H - 0.05 - topY);
+  const t = wallTransform(h.wall, h.u, topY);
+  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), -0.022);
+  m.rotation.y = t.rotY;
+  m.scale.set(1, stripH, 1);
+}
+function layoutSeStrip(idx){
+  if (!GG || !GG.seGroup) return;
+  const h = HANGINGS[idx];
+  if (!h) return;
+  const m = GG.seGroup.children.find(c => c.userData.stripFor === idx);
+  if (m) placeSeStrip(m, h);
+}
+/* rebuild every bloom effect for the current hangings: the ceiling
+   painting per completed room, plus one strip per blooming SE piece */
+function buildSeRoomFx(){
+  if (!GG || !GG.seGroup) return;
+  [...GG.seGroup.children].forEach(c => { GG.seGroup.remove(c); disposeScene(c); });
+  ggSeRooms.forEach(room => {
+    const R = GG_ROOMS[room];
+    if (!R) return;
+    const tex = seCeilingTexture(room);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry((R.x2 - R.x1) - 0.24, (R.z2 - R.z1) - 0.24),
+      new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03, roughness: 0.92,
+                                        emissiveMap: tex, emissive: 0x2c2c2c }));
+    m.rotation.x = Math.PI / 2;
+    m.position.set((R.x1 + R.x2) / 2, GG_H - 0.055, (R.z1 + R.z2) / 2);
+    GG.seGroup.add(m);
+  });
+  HANGINGS.forEach((h, idx) => {
+    if (!isSeBloom(h)) return;
+    const s = hangSize(h);
+    const tex = seStripTexture(h.ids[0]).clone();
+    tex.needsUpdate = true;
+    const stripH = Math.max(0.05, GG_H - 0.05 - (h.y + s.h / 2));
+    tex.repeat.set(1, Math.max(0.4, Math.min(3, stripH / (s.pw * 2.4))));
+    const geo = new THREE.PlaneGeometry(s.pw, 1);
+    geo.translate(0, 0.5, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x505050, roughness: 0.85 }));
+    m.userData.stripFor = idx;
+    placeSeStrip(m, h);
+    GG.seGroup.add(m);
+  });
+}
+function seAnnounce(){
+  const now = ggSeRooms.length ? ggSeRooms[0] : null;
+  if (now === ggSeAnnounced) return;
+  const was = ggSeAnnounced;
+  ggSeAnnounced = now;
+  if (!GG || !GG.built || gZone !== "grand") return;
+  if (now) toast("All four SEs hang together — frames off, their art climbs the walls and meets on the ceiling");
+  else if (was) toast("The SE set is broken — the room settles back to normal");
+}
+
 /* The museum: an atrium + four wings joined by corridors and open archways.
    Fixed ivory-and-marble architecture — nothing like the main hall's room
    themes — and every wall starts bare. */
@@ -2919,7 +3160,9 @@ function makeHangMesh(h, idx, mats){
     new THREE.MeshBasicMaterial({ color: 0xf06423 }));
   halo.position.z = -0.05; halo.visible = idx === ggSelIdx; grp.add(halo);
   grp.userData.halo = halo;
-  const noFrame = GALLERY_PREFS.frame === "none";
+  /* a blooming SE piece hangs frameless whatever the room's frame
+     preference says — its art needs a bare edge to climb out of */
+  const noFrame = GALLERY_PREFS.frame === "none" || isSeBloom(h);
   if (!noFrame){
     const back = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, s.h + 0.2, 0.07), mats.frame);
     grp.add(back);
@@ -2950,6 +3193,7 @@ function makeHangMesh(h, idx, mats){
   return grp;
 }
 function buildGrandHangings(){
+  ggSeRooms = seCompletedRooms();
   if (!GG || !GG.hangGroup) return;
   [...GG.hangGroup.children].forEach(c => { GG.hangGroup.remove(c); disposeScene(c); });
   GG.pick = GG.doorPick ? GG.doorPick.slice() : [];
@@ -2960,6 +3204,8 @@ function buildGrandHangings(){
     board: new THREE.MeshStandardMaterial({ color: MAT_COLORS[GALLERY_PREFS.mat] || MAT_COLORS.cream, roughness: 0.9 })
   };
   HANGINGS.forEach((h, i) => GG.hangGroup.add(makeHangMesh(h, i, mats)));
+  buildSeRoomFx();
+  seAnnounce();
   if (ggSelIdx >= HANGINGS.length) ggSelIdx = -1;
   updateHalos(); renderSelPanel();
   if (ggMode === "walk") ggStops = buildGrandStops();
@@ -2975,6 +3221,8 @@ function buildGrandScene(){
   scene.add(buildGrandHall());
   GG.hangGroup = new THREE.Group();
   scene.add(GG.hangGroup);
+  GG.seGroup = new THREE.Group();
+  scene.add(GG.seGroup);
   GG.built = true; ggDirty = false;
   buildGrandHangings();
   if (ggMode === "walk"){
@@ -3084,6 +3332,7 @@ function moveHangMesh(idx){
   if (!mesh) return;
   const t = wallTransform(h.wall, h.u, h.y);
   mesh.position.copy(t.pos); mesh.rotation.y = t.rotY;
+  layoutSeStrip(idx);   // a blooming SE piece drags its art strip with it
 }
 function setGGMode(m){
   ggMode = m;
