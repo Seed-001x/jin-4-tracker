@@ -961,7 +961,7 @@
   <div class="sheet">
     <button class="x" data-close aria-label="Close">✕</button>
     <h3>Hang a card</h3>
-    <p>Pick the wall, then the card — it lands right where you're looking, beside anything already there, and you can drag it anywhere on the wall after. Every copy you own can hang separately, side by side.</p>
+    <p>Pick the wall, then the card — it lands right where you're looking, beside anything already there. Once placed it stays locked; switch to Arrange in Options to drag it anywhere on the wall. Every copy you own can hang separately, side by side.</p>
     <h4 style="margin:10px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.09em; color:var(--ink3)">Wall</h4>
     <select class="gg-wallsel light" id="hangWallSel" aria-label="Wall to hang on"></select>
     <div id="hangRows" style="margin-top:12px"></div>
@@ -2391,9 +2391,10 @@ $("#spotSeg").addEventListener("click", e => {
    main hall, whatever room theme that hall wears. The walls start EMPTY:
    you pick the room and wall segment, pick any owned card (every copy is a
    separate piece, so four copies of one SE can hang as a 2×2), pick a size,
-   then drag the piece along its wall into place. A completed connected-art
-   group hangs as ONE joined piece. Two modes: Arrange (camera faces the
-   chosen wall, tap + drag pieces) and Walk (first-person, same joystick /
+   then drag the piece along its wall into place — in Arrange only: once
+   placed, a piece is locked, and Walk mode touches only inspect it. A
+   completed connected-art group hangs as ONE joined piece. Two modes:
+   Arrange (tap + drag pieces) and Walk (first-person, same joystick /
    drag-look / tap-to-approach controls as the main hall). Hangings save
    with the collection — see saveState / restoreSaved. */
 const ggEmpty = $("#ggEmpty");
@@ -3398,7 +3399,7 @@ function makeHangMesh(h, idx, mats){
   const grp = new THREE.Group();
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.44, s.h + 0.44),
     new THREE.MeshBasicMaterial({ color: 0xf06423 }));
-  halo.position.z = -0.05; halo.visible = idx === ggSelIdx; grp.add(halo);
+  halo.position.z = -0.05; halo.visible = ggMode === "edit" && idx === ggSelIdx; grp.add(halo);
   grp.userData.halo = halo;
   /* a blooming SE piece hangs frameless whatever the room's frame
      preference says — its art needs a bare edge to climb out of */
@@ -3553,7 +3554,7 @@ function selectHang(idx){
 }
 function updateHalos(){
   if (!GG || !GG.hangGroup) return;
-  GG.hangGroup.children.forEach((c, i) => { if (c.userData.halo) c.userData.halo.visible = i === ggSelIdx; });
+  GG.hangGroup.children.forEach((c, i) => { if (c.userData.halo) c.userData.halo.visible = ggMode === "edit" && i === ggSelIdx; });
 }
 function renderSelPanel(){
   const h = HANGINGS[ggSelIdx];
@@ -3578,14 +3579,16 @@ function setGGMode(m){
   ggMode = m;
   document.querySelectorAll("#ggModeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m ? "true" : "false"));
   syncGGChrome();
+  updateHalos();
   if (!GG || !GG.built) return;
   /* Switching modes NEVER moves the camera and never takes a control
-     away: one free camera (GG.pos / yaw / pitch) serves both modes, the
-     joystick and drag-look stay live in both, and pieces can be dragged
-     in both. Arrange only adds the selection panel and the wall picker.
-     (Walk used to glide back to the atrium stop and Arrange used to
-     snap to a preset wall view — both read as the app teleporting him
-     and locking his controls.) */
+     away: one free camera (GG.pos / yaw / pitch) serves both modes, and
+     the joystick and drag-look stay live in both. What the mode changes
+     is the pieces: they are LOCKED in Walk — a touch there only ever
+     inspects — and draggable only in Arrange, which also adds the
+     selection panel. (Walk used to glide back to the atrium stop and
+     Arrange used to snap to a preset wall view — both read as the app
+     teleporting him and locking his controls.) */
   ggGlide = null;
   if (m === "walk"){
     ggStops = buildGrandStops(); ggNear = -1; ggLastStop = -1;
@@ -3668,8 +3671,9 @@ function grandTick(dt){
      GG.pos / GG.yaw / GG.pitch and nothing else ever writes the camera.
      Arrange used to run a separate fixed camera (position + lookAt a
      preset wall point, no movement input at all) — that was the frozen,
-     locked-to-the-wall-centre state. Now walking, looking and piece
-     dragging work identically in Arrange and Walk, and switching modes
+     locked-to-the-wall-centre state. Now walking and looking work
+     identically in Arrange and Walk (piece dragging is Arrange-only —
+     placed pieces stay locked in Walk), and switching modes
      mid-stand changes nothing about where you are or what you face:
      Walk resumes from the exact spot Arrange left you, never from a
      spawn point or the museum centre. The only camera moves left are
@@ -3763,8 +3767,10 @@ function attachGrandInput(cv){
   let edrag = null, wdrag = null;
   const ray = new THREE.Raycaster(), hitP = new THREE.Vector3();
   /* Press-and-drag a piece (touch and mouse alike, via pointer
-     events): grab a piece and slide it along its wall to the exact spot
-     you want. Movement is what picks a piece up — the moment your finger
+     events) — ARRANGE MODE ONLY: the pointerdown handler below creates
+     an edrag only while ggMode is "edit", so in Walk mode none of this
+     can ever pick a piece up. Grab a piece and slide it along its wall
+     to the exact spot you want. Movement is what picks a piece up — the moment your finger
      or mouse travels with it held down, it is yours and it follows. A
      short hold-still also lifts it, for anyone who grabs first and moves
      second. The previous hold-to-drag CANCELLED the pickup if the finger
@@ -3790,13 +3796,14 @@ function attachGrandInput(cv){
     }
   }
   function ggLift(ed){
-    if (edrag !== ed || ed.idx < 0 || ed.armed) return;
+    if (edrag !== ed || ed.idx < 0 || ed.armed || ggMode !== "edit") return;   // pieces lift only in Arrange — Walk keeps them locked
     ed.armed = true;
     const mesh = GG && GG.hangGroup && GG.hangGroup.children[ed.idx];
     if (mesh) mesh.scale.setScalar(1.045);   // the piece lifts a touch — you know you've got it
     if (navigator.vibrate){ try { navigator.vibrate(12); } catch (err){} }
   }
   function ggMovePiece(ed, e){
+    if (ggMode !== "edit") return;   // locked outside Arrange: a drag never writes a piece's position in Walk
     const h = HANGINGS[ed.idx];
     if (!h) return;
     const r = cv.getBoundingClientRect();
@@ -3811,17 +3818,19 @@ function attachGrandInput(cv){
       ed.dragging = true;
     }
   }
-  /* Unified in BOTH modes, from wherever he's standing: pointerdown on
-     a framed piece starts a potential piece-drag; pointerdown anywhere
-     else starts drag-look. So a just-hung piece is grabbable the second
-     it lands — Walk included — and looking around never needs a mode
-     switch either. */
+  /* Placed pieces are LOCKED: a piece-drag can only ever start in
+     Arrange mode. In Walk mode a press that lands on a piece starts a
+     drag-look gesture that merely remembers the piece (tapHang) — drag
+     and you look around while the piece stays exactly where it hangs;
+     lift off as a plain tap and that piece inspects. The only way to
+     move a piece is to open Options and switch to Arrange, then drag
+     it while looking at it. */
   cv.addEventListener("pointerdown", e => {
     gFocus = "grand";
     if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err){} }
     if ((edrag && e.pointerId !== edrag.pid) || (wdrag && e.pointerId !== wdrag.pid)) return;   // a second finger never hijacks a gesture in progress
     const idx = ggRaycastHang(e);
-    if (idx >= 0){
+    if (idx >= 0 && ggMode === "edit"){
       edrag = { idx, pid: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY,
                 armed: false, dragging: false, wasSel: idx === ggSelIdx,
                 offU: 0, offY: 0, hasOff: false, timer: 0 };
@@ -3830,11 +3839,21 @@ function attachGrandInput(cv){
       const ed = edrag;
       ed.timer = setTimeout(() => ggLift(ed), 220);   // hold-still lifts it too — but moving lifts it sooner
     } else {
-      wdrag = { pid: e.pointerId, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 };
+      wdrag = { pid: e.pointerId, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, tapHang: idx };
     }
   });
   cv.addEventListener("pointermove", e => {
     if (edrag && e.pointerId === edrag.pid){
+      if (ggMode !== "edit"){
+        /* the mode flipped mid-drag (Options tapped with a second
+           finger): the piece locks right where it is — no more moves */
+        if (edrag.timer) clearTimeout(edrag.timer);
+        if (edrag.armed) ggResetPieceScale(edrag.idx);
+        ggClearGuides();
+        if (edrag.dragging) saveState();
+        edrag = null;
+        return;
+      }
       edrag.lx = e.clientX; edrag.ly = e.clientY;
       /* travelling while held down IS the drag: pick the piece up on the
          spot and follow — never cancel the pickup for moving "too soon" */
@@ -3862,16 +3881,21 @@ function attachGrandInput(cv){
       ggClearGuides();
       if (ed.dragging) saveState();
       else if (ed.armed){ /* picked it up and set it straight back down — nothing moved */ }
-      /* a plain tap on a piece: in Walk it pops out to inspect; in
-         Arrange the first tap selects and a tap on the selected piece
-         inspects — drags in either mode just arrange */
-      else if (ggMode === "walk" || ed.wasSel) openHanging(ed.idx);
+      /* a plain tap on a piece in Arrange: the first tap selects, and
+         a tap on the already-selected piece inspects it. (Walk-mode
+         taps never reach this branch — they ride the look gesture
+         below and inspect on lift, without selecting or moving.) */
+      else if (ed.wasSel) openHanging(ed.idx);
       return;
     }
     if (wdrag && e.pointerId === wdrag.pid){
       const wasTap = wdrag.moved <= 7 && performance.now() - wdrag.t < 450;
+      const tapHang = wdrag.tapHang;
       wdrag = null;
       if (wasTap){
+        /* a Walk-mode tap that started on a locked piece inspects that
+           piece — touching art in Walk only ever inspects it */
+        if (ggMode === "walk" && typeof tapHang === "number" && tapHang >= 0){ openHanging(tapHang); return; }
         if (ggRaycastDoor(e)){ teleportTo("main"); return; }
         if (ggMode === "edit") selectHang(-1);
       }
@@ -4071,19 +4095,23 @@ $("#hangRows").addEventListener("click", e => {
   $("#hangScrim").classList.remove("open");
   /* NO mode switch and NO camera move when a hang completes: he lands
      back exactly where he was standing and looking, in the mode he
-     opened the picker from, joystick and look controls live, the new
-     piece selected and grabbable at once. (This used to force Arrange
-     + snap the camera to a preset wall view — the freeze in his
-     recording.) ggWall quietly follows the hang wall for the panel. */
+     opened the picker from, joystick and look controls live. The new
+     piece is selected (and grabbable) only if that mode is Arrange —
+     in Walk it lands locked like everything else on the walls. (This
+     used to force Arrange + snap the camera to a preset wall view —
+     the freeze in his recording.) ggWall quietly follows the hang wall
+     for the panel. */
   ggWall = wall;
   const s1 = $("#ggWallSel"); if (s1) s1.value = wall;
   const backMode = ggHangReturnMode; ggHangReturnMode = null;
   if (backMode && backMode !== ggMode) setGGMode(backMode);   // setGGMode never moves the camera
   buildGrandHangings();
-  selectHang(HANGINGS.length - 1);
+  selectHang(ggMode === "edit" ? HANGINGS.length - 1 : -1);
   renderGrandList();
   syncGGChrome();
-  toast("Hung on the " + MUSEUM_WALLS[h.wall].name + " — drag it to slide it into place, or just keep walking");
+  toast(ggMode === "edit"
+    ? "Hung on the " + MUSEUM_WALLS[h.wall].name + " — drag it to slide it into place, or just keep walking"
+    : "Hung on the " + MUSEUM_WALLS[h.wall].name + " — locked in place; move it from Arrange in Options");
 });
 
 /* ---------- hung-pieces list under the stage ---------- */
@@ -4093,7 +4121,7 @@ function renderGrandList(){
   /* the bare-walls notice shows while you're standing in the museum with
      nothing hung yet (first hang hides it) */
   if (inGal && gZone === "grand" && !HANGINGS.length && Object.keys(state.qty).some(id => state.qty[id] > 0)){
-    ggEmpty.innerHTML = "<strong>The museum walls are bare.</strong><br />Tap <b>+ Hang a card</b> to put your first piece up — pick the room and wall, pick the size, drag it into place.";
+    ggEmpty.innerHTML = "<strong>The museum walls are bare.</strong><br />Tap <b>+ Hang a card</b> to put your first piece up — pick the room and wall, pick the size, then Arrange in Options to drag it into place.";
     ggEmpty.classList.remove("hidden");
   } else ggEmpty.classList.add("hidden");
   let html = "";
