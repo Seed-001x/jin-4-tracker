@@ -315,6 +315,17 @@
     -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
   }
   .g-nav:active{transform:scale(.94); background:rgba(9,10,17,.8)}
+  .g-runbtn{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:7px;
+    min-height:48px; padding:0 16px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.4); background:rgba(9,10,17,.55); color:#fff;
+    font-weight:800; font-size:13.5px; letter-spacing:.02em;
+    -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+  }
+  .g-runbtn:active{transform:scale(.94)}
+  .g-runbtn[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  .g-runbtn .g-run-dot{width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.7}
+  .g-runbtn[aria-pressed="true"] .g-run-dot{opacity:1}
   .g-viewnav{display:flex; gap:8px; align-items:center; margin-left:auto; flex:0 0 auto}
   .g-joy{
     position:absolute; left:14px; right:auto; bottom:76px; z-index:4;
@@ -775,6 +786,7 @@
         <span class="g-joy-label">Move</span>
       </div>
       <div class="g-hud g-hud-bottom">
+        <button class="g-runbtn" id="gRunBtn" aria-pressed="false" aria-label="Run — tap to toggle faster movement"><span class="g-run-dot" aria-hidden="true"></span>Run</button>
         <div class="g-viewnav" aria-label="View controls">
           <button class="g-nav" id="gPrev" aria-label="Previous stop">‹</button>
           <button class="g-nav" id="gNext" aria-label="Next stop">›</button>
@@ -828,7 +840,7 @@
         </div>
       </div>
     </div>
-    <p class="g-keys">Walk with the joystick (bottom left) or W A S D / arrow keys · drag to look · tap or click a framed card to inspect it — it pops out right inside the hall.</p>
+    <p class="g-keys">Walk with the joystick (bottom left) or W A S D / arrow keys · hold Shift or tap Run to move faster · drag to look · tap or click a framed card to inspect it — it pops out right inside the hall.</p>
   </section>
 
   <section id="galleryList" class="glist hidden" aria-label="Cards in the gallery">
@@ -1575,6 +1587,9 @@ let G = null;                 // three.js world {renderer, scene, camera, pos, y
 let gSig = null, gExhibits = [], gStops = [], gView = 0, gNear = -1, gLastStop = -1, gGlide = null;
 const gKeys = { fwd:false, back:false, left:false, right:false };
 const gJoyVec = { x: 0, y: 0 };   // joystick: x = strafe right, y = forward, each -1..1 (analog)
+let gRunToggle = false;            // Run button (tap to toggle) — works on touch and desktop
+let gShiftDown = false;            // hold Shift to run on desktop
+function sprintMult(){ return (gRunToggle || gShiftDown) ? 1.85 : 1; }
 
 /* ============ ROOM CUSTOMIZATION — themes, frames, mats, sizes, lighting ============
    The visitor's styling choices for the room. Saved alongside the collection
@@ -2211,7 +2226,7 @@ function galleryTick(dt){
       const len = Math.hypot(mx, mz) || 1;
       const cl = Math.min(1, len);           // analog: a gentle push walks slowly
       const nx = mx / len, nz = mz / len;
-      const s = 2.7 * dt * cl, sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
+      const s = 4.6 * dt * cl * sprintMult(), sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
       G.pos.x += (-sy * nz + cy * nx) * s;
       G.pos.z += (-cy * nz - sy * nx) * s;
       G.pos.x = Math.max(-(WALL_X - 0.7), Math.min(WALL_X - 0.7, G.pos.x));
@@ -2353,7 +2368,13 @@ $("#gNext").addEventListener("click", () => { if (gZone === "grand") goToGGStop(
 })();
 const KEYMAP = { KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back",
                  KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" };
+const gRunBtn = $("#gRunBtn");
+if (gRunBtn) gRunBtn.addEventListener("click", () => {
+  gRunToggle = !gRunToggle;
+  gRunBtn.setAttribute("aria-pressed", gRunToggle ? "true" : "false");
+});
 document.addEventListener("keydown", e => {
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") gShiftDown = true;
   if (filter !== "gallery") return;
   if (gStage.classList.contains("inspecting")) return;   // Inspect is up: don't walk the hall behind it
   const tag = (e.target && e.target.tagName) || "";
@@ -2366,9 +2387,11 @@ document.addEventListener("keydown", e => {
   else { gGlide = null; gKeys[dir] = true; }
 });
 document.addEventListener("keyup", e => {
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") gShiftDown = false;
   const dir = KEYMAP[e.code];
   if (dir){ gKeys[dir] = false; ggKeys[dir] = false; kvKeys[dir] = false; }
 });
+window.addEventListener("blur", () => { gShiftDown = false; });
 window.addEventListener("resize", () => { if (G && filter === "gallery") onGalleryResize(); });
 
 /* ---------- customize sheet wiring ---------- */
@@ -3742,7 +3765,7 @@ function grandTick(dt){
       const len = Math.hypot(mx, mz) || 1;
       const cl = Math.min(1, len);
       const ux = mx / len, uz = mz / len;
-      const s = 2.9 * dt * cl, sy = Math.sin(GG.yaw), cy = Math.cos(GG.yaw);
+      const s = 4.9 * dt * cl * sprintMult(), sy = Math.sin(GG.yaw), cy = Math.cos(GG.yaw);
       const dx = (-sy * uz + cy * ux) * s, dz = (-cy * uz - sy * ux) * s;
       /* rooms + corridors collision: slide along walls, blocked by furniture */
       if (ggWalkFree(GG.pos.x + dx, GG.pos.z, 0.55)) GG.pos.x += dx;
@@ -4249,9 +4272,11 @@ function stopKonohaLoop(){
 }
 function buildKonohaWorld(){
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.display = gZone === "konoha" ? "" : "none";
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
   const camera = new THREE.PerspectiveCamera(66, 1.5, 0.1, 240);
@@ -4275,32 +4300,85 @@ function konohaGroundTexture(){
   return canvasTex(1024, 1024, (x, w, h) => {
     const X = wx => (wx / 46 + 0.5) * w;
     const Y = wz => (0.5 + wz / 44) * h;
-    x.fillStyle = "#b59a68"; x.fillRect(0, 0, w, h);
-    /* grass takes the edges and the cliff foot */
-    x.fillStyle = "#7f9a4e";
-    x.fillRect(0, 0, X(-21.5), h);
-    x.fillRect(X(21.5), 0, w - X(21.5), h);
-    x.fillRect(0, 0, w, Y(-12.6));
-    x.fillRect(0, Y(19.8), w, h - Y(19.8));
-    /* packed-earth streets: the main street gate→monument, two cross streets */
-    x.fillStyle = "#c8ab7a";
-    x.fillRect(X(-2.9), Y(-12.6), X(2.9) - X(-2.9), Y(19.8) - Y(-12.6));
-    x.fillRect(X(-21), Y(5.4), X(21) - X(-21), Y(8.2) - Y(5.4));
-    x.fillRect(X(-21), Y(-4.4), X(21) - X(-21), Y(-1.6) - Y(-4.4));
-    /* the plaza below the monument */
-    x.fillStyle = "#cdb183";
-    x.beginPath(); x.ellipse(X(0), Y(-9.4), 6.6 / 46 * w, 3.8 / 44 * h, 0, 0, Math.PI * 2); x.fill();
-    /* wear and speckle */
-    for (let i = 0; i < 2600; i++){
+    /* base: warm packed dirt with broad tonal patches */
+    x.fillStyle = "#b09468"; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++){
+      x.fillStyle = "rgba(" + (120 + Math.random() * 60 | 0) + "," + (95 + Math.random() * 45 | 0) + ",55," + (0.05 + Math.random() * 0.07) + ")";
+      x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, 18 + Math.random() * 60, 12 + Math.random() * 40, Math.random() * 3, 0, Math.PI * 2); x.fill();
+    }
+    /* grass takes the edges and the cliff foot — mottled, not flat */
+    const grass = (x0, y0, x1, y1) => {
+      x.fillStyle = "#7d9a4c"; x.fillRect(x0, y0, x1 - x0, y1 - y0);
+      for (let i = 0; i < 700; i++){
+        const gx = x0 + Math.random() * (x1 - x0), gy = y0 + Math.random() * (y1 - y0);
+        x.fillStyle = ["rgba(96,128,58,.5)", "rgba(140,168,84,.45)", "rgba(70,100,44,.5)"][i % 3];
+        x.beginPath(); x.ellipse(gx, gy, 3 + Math.random() * 9, 2 + Math.random() * 6, Math.random() * 3, 0, Math.PI * 2); x.fill();
+      }
+    };
+    grass(0, 0, X(-21.5), h); grass(X(21.5), 0, w, h);
+    grass(0, 0, w, Y(-12.6)); grass(0, Y(19.8), w, h);
+    /* streets: stone-slab beds — main street gate→monument, two cross streets */
+    const street = (x0, y0, x1, y1) => {
+      x.fillStyle = "#a68f66"; x.fillRect(x0, y0, x1 - x0, y1 - y0);
+      const cw = 21, chh = 17;
+      for (let sy = y0; sy < y1; sy += chh){
+        for (let sx = x0 + ((sy / chh | 0) % 2) * cw / 2 - cw; sx < x1; sx += cw){
+          const l = 58 + Math.random() * 14;
+          x.fillStyle = "hsl(36,26%," + l + "%)";
+          x.fillRect(sx + 1.5, sy + 1.5, cw - 3, chh - 3);
+          x.fillStyle = "rgba(255,244,214,.13)"; x.fillRect(sx + 1.5, sy + 1.5, cw - 3, 3);
+          x.fillStyle = "rgba(70,52,30,.16)"; x.fillRect(sx + 1.5, sy + chh - 5.5, cw - 3, 3);
+        }
+      }
+      x.fillStyle = "rgba(84,62,34,.4)";
+      x.fillRect(x0, y0, 3, y1 - y0); x.fillRect(x1 - 3, y0, 3, y1 - y0);
+      x.fillRect(x0, y0, x1 - x0, 3); x.fillRect(x0, y1 - 3, x1 - x0, 3);
+    };
+    street(X(-2.9), Y(-12.6), X(2.9), Y(19.8));
+    street(X(-21), Y(5.4), X(21), Y(8.2));
+    street(X(-21), Y(-4.4), X(21), Y(-1.6));
+    /* dirt side-paths from the cross streets to the door lines */
+    x.fillStyle = "rgba(160,132,88,.65)";
+    [[-5.3, 6.8], [5.3, 6.8], [-5.3, -3], [5.3, -3]].forEach(([px, pz]) => {
+      x.fillRect(Math.min(X(px - 0.7), X(px + 0.7)), Y(pz - 1.6), Math.abs(X(px + 0.7) - X(px - 0.7)), Math.abs(Y(pz + 1.6) - Y(pz - 1.6)));
+    });
+    /* the plaza below the monument: radial fan of larger slabs */
+    x.save();
+    x.beginPath(); x.ellipse(X(0), Y(-9.4), 6.6 / 46 * w, 3.8 / 44 * h, 0, 0, Math.PI * 2); x.clip();
+    x.fillStyle = "#b39b6e"; x.fillRect(0, 0, w, h);
+    const pcx = X(0), pcy = Y(-9.4);
+    for (let r = 12; r < 150; r += 15){
+      for (let a = 0; a < Math.PI * 2; a += 0.32){
+        const l = 56 + Math.random() * 13;
+        x.fillStyle = "hsl(35,25%," + l + "%)";
+        x.beginPath(); x.ellipse(pcx + Math.cos(a) * r * 1.72, pcy + Math.sin(a) * r, 11, 6.4, a, 0, Math.PI * 2); x.fill();
+      }
+    }
+    x.restore();
+    x.strokeStyle = "rgba(84,62,34,.45)"; x.lineWidth = 3;
+    x.beginPath(); x.ellipse(X(0), Y(-9.4), 6.6 / 46 * w, 3.8 / 44 * h, 0, 0, Math.PI * 2); x.stroke();
+    /* wheel ruts down the main street */
+    x.strokeStyle = "rgba(96,72,40,.20)"; x.lineWidth = 5;
+    [-1.15, 1.15].forEach(off => {
+      x.beginPath(); x.moveTo(X(off), Y(19.8));
+      x.bezierCurveTo(X(off + 0.3), Y(10), X(off - 0.3), Y(0), X(off), Y(-12.4)); x.stroke();
+    });
+    /* wear, pebbles and grass tufts */
+    for (let i = 0; i < 3200; i++){
       x.fillStyle = Math.random() < 0.5 ? "rgba(90,70,40,.10)" : "rgba(255,240,200,.08)";
       x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.6, 0, Math.PI * 2); x.fill();
+    }
+    x.strokeStyle = "rgba(96,128,58,.55)"; x.lineWidth = 1.6;
+    for (let i = 0; i < 380; i++){
+      const gx = Math.random() * w, gy = Math.random() * h;
+      x.beginPath(); x.moveTo(gx, gy); x.lineTo(gx + 2, gy - 4 - Math.random() * 3); x.stroke();
     }
   });
 }
 function buildKonohaScene(){
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf2cf9e);
-  scene.fog = new THREE.Fog(0xf2cf9e, 46, 120);
+  scene.background = new THREE.Color(0xf6d9a8);
+  scene.fog = new THREE.Fog(0xf3d2a0, 32, 102);
   KV.scene = scene; KV.pick = []; KV.occl = []; KV_BLOCKS = [];
   const matCache = {};
   const M = (color, rough, flat) => {
@@ -4312,9 +4390,147 @@ function buildKonohaScene(){
     const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
     m.position.set(px, py, pz);
     if (ry) m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
     return m;
   };
+  /* ---- procedural surface textures (drawn once, reused everywhere) ---- */
+  const rep = (t, rx, ry) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return t; };
+  const plasterTexBase = canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = "#f4ead2"; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1500; i++){
+      x.fillStyle = Math.random() < 0.5 ? "rgba(160,130,85,.07)" : "rgba(255,255,255,.09)";
+      x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 0, Math.PI * 2); x.fill();
+    }
+    for (let i = 0; i < 7; i++){   // faint weather streaks running down
+      const sx = Math.random() * w;
+      const g = x.createLinearGradient(sx, 0, sx + 14, 0);
+      g.addColorStop(0, "rgba(120,95,60,0)"); g.addColorStop(0.5, "rgba(120,95,60,.10)"); g.addColorStop(1, "rgba(120,95,60,0)");
+      x.fillStyle = g; x.fillRect(sx, Math.random() * 60, 14, h);
+    }
+    x.fillStyle = "rgba(110,84,50,.20)"; x.fillRect(0, h - 14, w, 14);   // grime at the foot
+  });
+  const woodTexBase = canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = "#8a6238"; x.fillRect(0, 0, w, h);
+    for (let p = 0; p < 4; p++){
+      const px = p * 64;
+      x.fillStyle = ["#8f683c", "#846031", "#936c40", "#7d5a30"][p]; x.fillRect(px, 0, 64, h);
+      x.fillStyle = "rgba(30,16,4,.55)"; x.fillRect(px, 0, 2.5, h);
+      x.strokeStyle = "rgba(46,28,10,.28)"; x.lineWidth = 1.3;
+      for (let i = 0; i < 6; i++){
+        x.beginPath(); const gx = px + 8 + i * 10 + Math.random() * 4;
+        x.moveTo(gx, 0); x.bezierCurveTo(gx + 4, h * 0.33, gx - 4, h * 0.66, gx + 2, h); x.stroke();
+      }
+      x.fillStyle = "rgba(30,16,4,.5)";
+      x.beginPath(); x.arc(px + 20 + Math.random() * 24, Math.random() * h, 3, 0, Math.PI * 2); x.fill();
+    }
+  });
+  const roofTexBase = canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = "#cfc8bd"; x.fillRect(0, 0, w, h);
+    const rows = 6, rh = h / rows;
+    for (let r = 0; r < rows; r++){
+      const y0 = r * rh, off = (r % 2) * 21;
+      for (let cx = -1; cx < 7; cx++){
+        const cxp = cx * 42 + off;
+        const g = x.createLinearGradient(cxp, 0, cxp + 42, 0);
+        g.addColorStop(0, "#8f887c"); g.addColorStop(0.28, "#e8e2d6"); g.addColorStop(0.55, "#f4efe4"); g.addColorStop(1, "#7e776c");
+        x.fillStyle = g;
+        x.beginPath(); x.arc(cxp + 21, y0 + rh + 4, 21, Math.PI, 0); x.fill();
+        x.fillRect(cxp, y0 + rh - 3, 42, 5);
+      }
+      x.fillStyle = "rgba(40,32,22,.4)"; x.fillRect(0, y0 + rh - 2.5, w, 2.5);
+      x.fillStyle = "rgba(255,255,255,.20)"; x.fillRect(0, y0 + 1.5, w, 2);
+    }
+  });
+  const stoneTexBase = canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = "#8d8496"; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++){   // fractured rock blocks
+      const bx = Math.random() * w, by = Math.random() * h, bw2 = 40 + Math.random() * 110, bh2 = 26 + Math.random() * 70;
+      const l = 46 + Math.random() * 16;
+      x.fillStyle = "hsl(262,7%," + l + "%)";
+      x.fillRect(bx, by, bw2, bh2);
+      x.fillStyle = "rgba(255,246,235,.10)"; x.fillRect(bx, by, bw2, 4);
+      x.fillStyle = "rgba(20,14,30,.22)"; x.fillRect(bx, by + bh2 - 5, bw2, 5);
+    }
+    x.strokeStyle = "rgba(24,18,36,.4)"; x.lineWidth = 2;
+    for (let i = 0; i < 26; i++){   // cracks
+      let cxp = Math.random() * w, cyp = Math.random() * h;
+      x.beginPath(); x.moveTo(cxp, cyp);
+      for (let s = 0; s < 5; s++){ cxp += (Math.random() - 0.5) * 36; cyp += Math.random() * 30; x.lineTo(cxp, cyp); }
+      x.stroke();
+    }
+    for (let i = 0; i < 2000; i++){
+      x.fillStyle = Math.random() < 0.5 ? "rgba(30,22,44,.10)" : "rgba(255,248,238,.08)";
+      x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.4, 0, Math.PI * 2); x.fill();
+    }
+  });
+  const MT = (base, color, rx, ry, rough) => {
+    const k = "t" + color + "|" + rx + "x" + ry + "|" + base.uuid;
+    if (!matCache[k]) matCache[k] = new THREE.MeshStandardMaterial({ map: rep(base.clone(), rx, ry), color, roughness: rough == null ? 0.92 : rough });
+    return matCache[k];
+  };
+  const plasterMat = c => MT(plasterTexBase, c, 1.6, 1.2);
+  const woodMatT = (c, rx, ry) => MT(woodTexBase, c == null ? 0xffffff : c, rx || 1, ry || 1, 0.85);
+  const roofMatT = (c, rx, ry) => MT(roofTexBase, c, rx || 2, ry || 2, 0.88);
+  const stoneMatT = (c, rx, ry) => MT(stoneTexBase, c == null ? 0xffffff : c, rx || 3, ry || 2, 1);
+  const signTex = (txt, bg, fg) => canvasTex(256, 128, (x, w, h) => {
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    x.strokeStyle = fg; x.lineWidth = 5; x.strokeRect(8, 8, w - 16, h - 16);
+    x.fillStyle = fg; x.textAlign = "center";
+    x.font = "700 " + (txt.length > 2 ? 52 : 68) + "px 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+    x.fillText(txt, w / 2, h / 2 + (txt.length > 2 ? 19 : 24));
+    x.textAlign = "left";
+  });
+  const bannerTex = (txt, bg) => canvasTex(128, 384, (x, w, h) => {
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    x.fillStyle = "rgba(255,255,255,.92)"; x.textAlign = "center";
+    x.font = "700 74px 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+    txt.split("").forEach((ch, i) => x.fillText(ch, w / 2, 96 + i * 88));
+    x.textAlign = "left";
+  });
+  const awningTex = stripe => canvasTex(128, 128, (x, w, h) => {
+    x.fillStyle = "#f6eeda"; x.fillRect(0, 0, w, h);
+    x.fillStyle = stripe;
+    for (let i = 0; i < 4; i++) x.fillRect(i * 32 + 4, 0, 15, h);
+    x.fillStyle = "rgba(90,60,30,.16)"; x.fillRect(0, h - 10, w, 10);
+  });
+  /* a proper gabled roof: prism with tiled slopes, ridge cap and eaves */
+  function gableRoof(wdt, dep, hgt, mat, ridgeMat){
+    const g = new THREE.Group();
+    const hw = wdt / 2, hd = dep / 2;
+    const pos = [], uv = [], idx = [];
+    const quad = (a, b, c, d, u, v) => {
+      const s = pos.length / 3;
+      [a, b, c, d].forEach(p => { pos.push(p[0], p[1], p[2]); });
+      uv.push(0, 0, u, 0, u, v, 0, v);
+      idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
+    };
+    quad([-hw, 0, -hd], [0, hgt, -hd], [0, hgt, hd], [-hw, 0, hd], 2.4, 1.6);        // west slope
+    quad([hw, 0, hd], [0, hgt, hd], [0, hgt, -hd], [hw, 0, -hd], 2.4, 1.6);          // east slope
+    quad([-hw, 0, hd], [0, hgt, hd], [hw, 0, hd], [hw, 0, hd], 1, 1);               // gable ends (flat, tinted by same mat)
+    quad([hw, 0, -hd], [0, hgt, -hd], [-hw, 0, -hd], [-hw, 0, -hd], 1, 1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const roof = new THREE.Mesh(geo, mat);
+    roof.castShadow = true; roof.receiveShadow = true;
+    g.add(roof);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, dep + 0.24), ridgeMat);
+    ridge.position.y = hgt + 0.05; ridge.castShadow = true; g.add(ridge);
+    return g;
+  }
+  /* a hanging paper lantern: warm emissive cylinder on a short drop cord */
+  const lanternMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xff9d45, emissiveIntensity: 0.85, roughness: 0.7 });
+  function lantern(parent, px, py, pz, s){
+    s = s || 1;
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.3 * s, 5), M(0x2b1d12, 0.8));
+    cord.position.set(px, py + 0.3 * s, pz); parent.add(cord);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * s, 0.13 * s, 0.3 * s, 10), lanternMat);
+    lamp.position.set(px, py, pz); parent.add(lamp);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.09 * s, 0.05 * s, 8), M(0x8c2f26, 0.8));
+    cap.position.set(px, py + 0.17 * s, pz); parent.add(cap);
+  }
   /* sky dome: warm horizon melting up into blue */
   const skyTex = canvasTex(32, 512, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -4325,10 +4541,27 @@ function buildKonohaScene(){
   const sky = new THREE.Mesh(new THREE.SphereGeometry(130, 24, 14),
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight(0xcfe5ff, 0x9a7c50, 0.85));
-  scene.add(new THREE.AmbientLight(0xffe9c4, 0.3));
-  const sun = new THREE.DirectionalLight(0xffdfae, 1.5);
-  sun.position.set(24, 30, 16); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xcfe5ff, 0x9a7c50, 0.8));
+  scene.add(new THREE.AmbientLight(0xffe9c4, 0.26));
+  const sun = new THREE.DirectionalLight(0xffd9a3, 1.85);
+  sun.position.set(19, 27, 11);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+  sun.shadow.camera.near = 2; sun.shadow.camera.far = 95;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  scene.add(sun); scene.add(sun.target);
+  const fill = new THREE.DirectionalLight(0xbfd4ea, 0.32);   // cool bounce off the sky, no shadows
+  fill.position.set(-16, 14, -10); scene.add(fill);
+  /* hazy forested ridges far behind the monument and the gate — pure backdrop */
+  const hillMat = new THREE.MeshBasicMaterial({ color: 0x7e8f6d });
+  const hillMat2 = new THREE.MeshBasicMaterial({ color: 0x93a37e });
+  [[-30, -52, 17, hillMat], [6, -58, 21, hillMat2], [36, -50, 15, hillMat], [-38, 44, 14, hillMat2], [30, 48, 16, hillMat]].forEach(([hx, hz, hh, hm]) => {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(hh * 1.25, hh, 7), hm);
+    hill.position.set(hx, hh / 2 - 1.5, hz);
+    scene.add(hill);
+  });
   /* clouds: flat-bottomed puffs over the village */
   const cloudMat = new THREE.MeshBasicMaterial({ color: 0xfff8ec, fog: false });
   [[-26, 26, -30, 1.3], [18, 30, -38, 1.7], [34, 24, 6, 1.1], [-38, 28, 14, 1.4], [2, 33, -55, 2.0], [-14, 25, 34, 1.0]].forEach(([cx, cy, cz, s]) => {
@@ -4345,65 +4578,114 @@ function buildKonohaScene(){
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(46, 44),
     new THREE.MeshStandardMaterial({ map: konohaGroundTexture(), roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   /* ---- the Hokage monument: a rock cliff across the back of the
      village, five faces carved into it — the landmark over everything ---- */
-  const cliffMat = M(0x9b8262, 1, true), faceMat = M(0xac926c, 1, true), faceDark = M(0x77644a, 1, true);
-  const cliff = box(46, 12.5, 6.5, cliffMat, 0, 6.25, -17.75);
+  const cliffMat = stoneMatT(0xbdb4c6, 5, 2.2), faceMat = stoneMatT(0xd3cbd9, 1.2, 1.2), faceDark = M(0x554e63, 1, true);
+  const cliff = box(46, 13.6, 6.5, cliffMat, 0, 6.8, -17.75);
   KV.occl.push(cliff);
-  box(46, 2.4, 3.4, cliffMat, 0, 1.2, -14.9);                 // talus at the foot
-  box(46, 0.6, 7.4, M(0x6f9448, 1, true), 0, 12.75, -17.9);  // grassy top
+  /* rock strata: shadowed ledges stepping down the face of the cliff */
+  [[11.2, 0.5], [8.1, 0.7], [5.2, 0.55], [2.6, 0.8]].forEach(([ly, ld]) => {
+    box(46, 0.34, ld, stoneMatT(0x9d94ab, 5, 0.5), 0, ly, -14.45 + ld / 2);
+  });
+  box(46, 2.4, 3.4, stoneMatT(0xa79cae, 5, 1), 0, 1.2, -14.9);   // talus at the foot
+  /* fallen boulders scattered along the talus */
+  [[-19, -13.6, 0.9], [-9.5, -13.9, 0.65], [8.8, -13.7, 0.8], [17.5, -13.9, 0.6], [-3.4, -13.8, 0.5], [13.8, -13.5, 0.45]].forEach(([bx, bz, bs]) => {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(bs, 0), stoneMatT(0xa79cae, 1, 1));
+    b.position.set(bx, bs * 0.45, bz); b.rotation.set(bx, bz, bx * 2);
+    b.castShadow = true; b.receiveShadow = true;
+    scene.add(b);
+  });
+  box(46, 0.6, 7.4, M(0x6f9448, 1, true), 0, 13.85, -17.9);  // grassy top
+  /* stone lanterns flanking the plaza's monument end */
+  [-2.6, 2.6].forEach(lx => {
+    const lg = new THREE.Group();
+    const lm = stoneMatT(0xb0a6b8, 1, 1);
+    const lb = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.18, 0.52), lm); lb.position.y = 0.09; lg.add(lb);
+    const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.62, 8), lm); lp.position.y = 0.49; lg.add(lp);
+    const lbox = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.4), lanternMat); lbox.position.y = 0.97; lg.add(lbox);
+    const lcap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.24, 4), lm); lcap.position.y = 1.26; lcap.rotation.y = Math.PI / 4; lg.add(lcap);
+    lg.position.set(lx, 0, -13.7);
+    lg.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(lg);
+  });
   const face = (kind, fx) => {
     const g = new THREE.Group();
     const add = (geo, mat, px, py, pz, sx, sy, sz) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(px, py, pz);
       if (sx != null) m.scale.set(sx, sy, sz);
+      m.castShadow = false; m.receiveShadow = true;
       g.add(m); return m;
     };
-    add(new THREE.SphereGeometry(1, 12, 10), faceMat, 0, 0, 0, 1.18, 1.42, 0.52);   // the head
-    add(new THREE.BoxGeometry(1.85, 0.3, 0.2), faceMat, 0, 0.42, 0.44);              // brow ridge
-    add(new THREE.BoxGeometry(0.36, 0.11, 0.08), faceDark, -0.44, 0.14, 0.55);       // eyes
-    add(new THREE.BoxGeometry(0.36, 0.11, 0.08), faceDark, 0.44, 0.14, 0.55);
-    add(new THREE.BoxGeometry(0.3, 0.66, 0.24), faceMat, 0, -0.14, 0.56);            // nose
-    add(new THREE.BoxGeometry(0.58, 0.09, 0.08), faceDark, 0, -0.66, 0.52);          // mouth
-    add(new THREE.BoxGeometry(1.25, 0.55, 0.34), faceMat, 0, -1.02, 0.3);            // jaw
-    if (kind === 1){          // Hashirama — long hair down both sides
-      add(new THREE.BoxGeometry(0.4, 2.1, 0.45), faceMat, -1.22, -0.35, 0.08);
-      add(new THREE.BoxGeometry(0.4, 2.1, 0.45), faceMat, 1.22, -0.35, 0.08);
-      add(new THREE.BoxGeometry(2.2, 0.5, 0.4), faceMat, 0, 1.28, 0.05);
-    } else if (kind === 2){   // Tobirama — happuri face guard
-      add(new THREE.BoxGeometry(2.0, 0.55, 0.22), faceMat, 0, 0.92, 0.4);
-      add(new THREE.BoxGeometry(0.34, 1.0, 0.28), faceMat, -1.05, -0.3, 0.38);
-      add(new THREE.BoxGeometry(0.34, 1.0, 0.28), faceMat, 1.05, -0.3, 0.38);
-    } else if (kind === 3){   // Hiruzen — beard and topknot
-      add(new THREE.BoxGeometry(0.95, 0.7, 0.28), faceMat, 0, -1.05, 0.42);
-      add(new THREE.SphereGeometry(0.3, 8, 6), faceMat, 0, 1.5, 0);
-    } else if (kind === 4){   // Minato — spiky hair
+    add(new THREE.SphereGeometry(1, 18, 14), faceMat, 0, 0, 0, 1.18, 1.42, 0.52);   // the head
+    add(new THREE.SphereGeometry(0.62, 12, 10), faceMat, -0.52, -0.52, 0.3, 1, 1.1, 0.6);  // cheeks
+    add(new THREE.SphereGeometry(0.62, 12, 10), faceMat, 0.52, -0.52, 0.3, 1, 1.1, 0.6);
+    add(new THREE.BoxGeometry(1.9, 0.32, 0.24), faceMat, 0, 0.44, 0.46);              // brow ridge
+    add(new THREE.BoxGeometry(0.52, 0.2, 0.1), faceDark, -0.45, 0.26, 0.52);          // brow shadow lines
+    add(new THREE.BoxGeometry(0.52, 0.2, 0.1), faceDark, 0.45, 0.26, 0.52);
+    add(new THREE.BoxGeometry(0.4, 0.13, 0.1), faceDark, -0.45, 0.08, 0.57);          // eyes, deep-set
+    add(new THREE.BoxGeometry(0.4, 0.13, 0.1), faceDark, 0.45, 0.08, 0.57);
+    add(new THREE.BoxGeometry(0.3, 0.72, 0.28), faceMat, 0, -0.18, 0.58);             // nose
+    add(new THREE.BoxGeometry(0.42, 0.09, 0.08), faceDark, 0, -0.52, 0.55);           // nostril shadow
+    add(new THREE.BoxGeometry(0.6, 0.1, 0.08), faceDark, 0, -0.74, 0.52);             // mouth
+    add(new THREE.BoxGeometry(1.3, 0.6, 0.36), faceMat, 0, -1.08, 0.3);               // jaw
+    add(new THREE.SphereGeometry(0.3, 10, 8), faceMat, -1.22, -0.05, 0.05, 0.55, 1, 0.7);  // ears
+    add(new THREE.SphereGeometry(0.3, 10, 8), faceMat, 1.22, -0.05, 0.05, 0.55, 1, 0.7);
+    /* a carved ledge under each face, catching the light like a chin shelf */
+    add(new THREE.BoxGeometry(2.5, 0.22, 0.7), faceMat, 0, -1.52, 0.18);
+    if (kind === 1){          // Hashirama — long hair down both sides, headband plate
+      add(new THREE.BoxGeometry(0.44, 2.4, 0.5), faceMat, -1.26, -0.5, 0.08);
+      add(new THREE.BoxGeometry(0.44, 2.4, 0.5), faceMat, 1.26, -0.5, 0.08);
+      add(new THREE.BoxGeometry(2.3, 0.55, 0.44), faceMat, 0, 1.32, 0.05);
+      add(new THREE.BoxGeometry(0.66, 0.34, 0.1), faceDark, 0, 1.02, 0.5);
+    } else if (kind === 2){   // Tobirama — happuri face guard + cheek marks
+      add(new THREE.BoxGeometry(2.05, 0.6, 0.26), faceMat, 0, 0.98, 0.42);
+      add(new THREE.BoxGeometry(0.36, 1.15, 0.3), faceMat, -1.08, -0.35, 0.4);
+      add(new THREE.BoxGeometry(0.36, 1.15, 0.3), faceMat, 1.08, -0.35, 0.4);
+      add(new THREE.BoxGeometry(0.09, 0.44, 0.06), faceDark, -0.68, -0.42, 0.56);
+      add(new THREE.BoxGeometry(0.09, 0.44, 0.06), faceDark, 0.68, -0.42, 0.56);
+    } else if (kind === 3){   // Hiruzen — full beard, goatee point, topknot
+      add(new THREE.BoxGeometry(1.05, 0.85, 0.3), faceMat, 0, -1.12, 0.44);
+      const gt = add(new THREE.ConeGeometry(0.3, 0.55, 8), faceMat, 0, -1.72, 0.4);
+      gt.rotation.x = Math.PI;
+      add(new THREE.SphereGeometry(0.3, 10, 8), faceMat, 0, 1.52, 0);
+      add(new THREE.BoxGeometry(0.5, 0.08, 0.06), faceDark, -0.45, -0.3, 0.58);   // age lines
+      add(new THREE.BoxGeometry(0.5, 0.08, 0.06), faceDark, 0.45, -0.3, 0.58);
+    } else if (kind === 4){   // Minato — tall spikes + long side locks
       for (let i = -2; i <= 2; i++)
-        add(new THREE.ConeGeometry(0.3, 0.95, 6), faceMat, i * 0.48, 1.5, 0.02);
-    } else {                  // Tsunade — swept hair, forehead mark
-      add(new THREE.BoxGeometry(0.5, 1.1, 0.4), faceMat, -1.05, 0.75, 0.12);
-      add(new THREE.BoxGeometry(0.5, 1.1, 0.4), faceMat, 1.05, 0.75, 0.12);
-      const dia = add(new THREE.BoxGeometry(0.2, 0.2, 0.06), faceDark, 0, 0.78, 0.52);
+        add(new THREE.ConeGeometry(0.32, 1.15, 6), faceMat, i * 0.5, 1.58, 0.02);
+      add(new THREE.BoxGeometry(0.34, 1.3, 0.36), faceMat, -1.2, 0.35, 0.14);
+      add(new THREE.BoxGeometry(0.34, 1.3, 0.36), faceMat, 1.2, 0.35, 0.14);
+    } else {                  // Tsunade — swept twin tails, forehead diamond
+      add(new THREE.BoxGeometry(0.52, 1.25, 0.42), faceMat, -1.08, 0.8, 0.12);
+      add(new THREE.BoxGeometry(0.52, 1.25, 0.42), faceMat, 1.08, 0.8, 0.12);
+      add(new THREE.BoxGeometry(2.15, 0.42, 0.4), faceMat, 0, 1.3, 0.06);
+      const dia = add(new THREE.BoxGeometry(0.24, 0.24, 0.07), faceDark, 0, 0.82, 0.53);
       dia.rotation.z = Math.PI / 4;
     }
-    g.position.set(fx, 8.6, -14.32);
-    g.scale.setScalar(1.55);
+    g.position.set(fx, 9.3, -14.3);
+    g.scale.setScalar(1.78);
     scene.add(g);
   };
   face(1, -13); face(2, -6.5); face(3, 0); face(4, 6.5); face(5, 13);
 
   /* trees — on the cliff top, along the streets, in the corners */
+  const kvTrunkMat = woodMatT(0xb99b78, 1, 1);
+  const kvLeafMats = [M(0x5d8f3e, 1, true), M(0x6fa04a, 1, true), M(0x527f36, 1, true), M(0x7fae56, 1, true)];
   function kvTree(tx, tz, s){
     s = s || 1;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.14 * s, 1.15 * s, 7), M(0x6e5136, 1));
-    trunk.position.set(tx, 0.57 * s, tz); scene.add(trunk);
-    const greens = [0x5d8f3e, 0x6fa04a, 0x527f36];
-    [[0, 1.75, 0, 1.05], [0.55, 1.35, 0.25, 0.75], [-0.5, 1.45, -0.2, 0.8]].forEach(([ox, oy, oz, r], i) => {
-      const f = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 0), M(greens[i % 3], 1, true));
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.15 * s, 1.3 * s, 7), kvTrunkMat);
+    trunk.position.set(tx, 0.65 * s, tz); trunk.castShadow = true; trunk.receiveShadow = true; scene.add(trunk);
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.07 * s, 0.8 * s, 6), kvTrunkMat);
+    branch.position.set(tx + 0.22 * s, 1.35 * s, tz); branch.rotation.z = -0.6; branch.castShadow = true; scene.add(branch);
+    [[0, 1.95, 0, 1.1], [0.6, 1.5, 0.28, 0.78], [-0.55, 1.6, -0.22, 0.85], [0.1, 1.45, -0.5, 0.66], [-0.15, 2.3, 0.3, 0.7]].forEach(([ox, oy, oz, r], i) => {
+      const f = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 1), kvLeafMats[i % 4]);
       f.position.set(tx + ox * s, oy * s, tz + oz * s);
+      f.rotation.set(tx * 1.7 + i, tz * 2.3, i * 1.3);
+      f.castShadow = true; f.receiveShadow = true;
       scene.add(f);
     });
     KV_BLOCKS.push({ x: tx, z: tz, hw: 0.3, hd: 0.3 });
@@ -4415,10 +4697,25 @@ function buildKonohaScene(){
   ].forEach(([tx, tz, s]) => kvTree(tx, tz, s));
 
   /* the Hokage residence at the cliff's foot, centre of the plaza */
-  const hokBody = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.9, 3.1, 18), M(0xefe3c8, 0.95));
-  hokBody.position.set(0, 1.55, -11); scene.add(hokBody); KV.occl.push(hokBody);
-  const hokRoof = new THREE.Mesh(new THREE.ConeGeometry(3.7, 2.0, 18), M(0xb3402e, 0.85));
-  hokRoof.position.set(0, 4.1, -11); scene.add(hokRoof);
+  const hokBody = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.9, 3.1, 18), plasterMat(0xf2e3c2));
+  hokBody.position.set(0, 1.55, -11); hokBody.castShadow = true; hokBody.receiveShadow = true; scene.add(hokBody); KV.occl.push(hokBody);
+  const hokBase = new THREE.Mesh(new THREE.CylinderGeometry(3.05, 3.2, 0.42, 18), stoneMatT(0xa79cae, 4, 0.6));
+  hokBase.position.set(0, 0.21, -11); hokBase.receiveShadow = true; scene.add(hokBase);
+  const hokBand = new THREE.Mesh(new THREE.CylinderGeometry(2.78, 2.82, 0.3, 18, 1, true), woodMatT(0x9a7a52, 6, 0.5));
+  hokBand.position.set(0, 2.92, -11); scene.add(hokBand);
+  const hokRoof = new THREE.Mesh(new THREE.ConeGeometry(3.7, 2.0, 18), roofMatT(0xd88a76, 7, 2));
+  hokRoof.position.set(0, 4.1, -11); hokRoof.castShadow = true; scene.add(hokRoof);
+  const hokEave = new THREE.Mesh(new THREE.CylinderGeometry(3.72, 3.72, 0.12, 18), woodMatT(0x8a6238, 6, 0.4));
+  hokEave.position.set(0, 3.14, -11); scene.add(hokEave);
+  for (let i = 0; i < 5; i++){   // lit windows around the drum, door facing the plaza
+    const a = (i - 2) * 0.52;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 0.07), lanternMat);
+    win.position.set(Math.sin(a) * 2.82, 1.7, -11 + Math.cos(a) * 2.82);
+    win.rotation.y = a;
+    scene.add(win);
+  }
+  const hokDoor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.7, 0.08), woodMatT(0x7d5a30, 1, 1));
+  hokDoor.position.set(0, 0.85, -8.06); scene.add(hokDoor);
   const hokSignTex = canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = "#b3402e"; x.beginPath(); x.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2); x.fill();
     x.fillStyle = "#fdf6e3"; x.textAlign = "center";
@@ -4431,45 +4728,105 @@ function buildKonohaScene(){
   hokSign.position.set(0, 2.3, -8.02); scene.add(hokSign);
   KV_BLOCKS.push({ x: 0, z: -11, hw: 3.1, hd: 3.1 });
 
-  /* houses and shops in blocks between the streets — every one solid */
-  const roofMats = [0xa34a32, 0x7a4a30, 0x4f6f74, 0x8c5a2e, 0x96503c];
-  const wallCols = [0xefe3c8, 0xe7d3ac, 0xdfc9a0, 0xf2e8d5, 0xe3cf9f];
+  /* houses and shops in blocks between the streets — every one solid.
+     Same footprints, heights and door sides as ever; the dressing is new:
+     plaster-and-timber facades, tiled gable roofs with eaves and ridge
+     caps, fabric awnings, hanging signboards, banners, door lanterns. */
+  const roofTints = [0xc46a4e, 0x8a6a4e, 0x6f8a90, 0xb98a52, 0xc47a5c, 0x7d94a0];
+  const wallCols = [0xf2e3c2, 0xe8d0a2, 0xdfc9a0, 0xf5ecd8, 0xe6d3a8, 0xead9b4];
+  const awnCols = ["#d96f32", "#2e7f86", "#b3402e", "#d9a03c", "#5d7f4a", "#c45a78"];
+  const signWords = ["忍び", "茶屋", "団子", "武器", "薬屋", "本屋", "宿屋", "酒場"];
+  const bannerWords = ["木ノ葉", "忍者", "火影", "一楽"];
   let kvAlt = 0;
   function kvHouse(hx, hz, hw, hd, hh, doorSide){
-    const wc = wallCols[kvAlt % wallCols.length], rc = roofMats[(kvAlt + 2) % roofMats.length];
-    kvAlt++;
-    const body = box(hw, hh, hd, M(wc, 0.95), hx, hh / 2, hz);
+    const n = kvAlt++;
+    const wc = wallCols[n % wallCols.length], rc = roofTints[n % roofTints.length];
+    const body = box(hw, hh, hd, plasterMat(wc), hx, hh / 2, hz);
     KV.occl.push(body);
-    if (kvAlt % 2){   // pyramid roof
-      const hyp = Math.hypot(hw, hd);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(hyp / 2 * 1.06, hh * 0.44, 4), M(rc, 0.9, true));
-      roof.position.set(hx, hh + hh * 0.22, hz);
-      roof.rotation.y = Math.PI / 4;
-      roof.scale.set(hw / hyp * 1.44, 1, hd / hyp * 1.44);
-      scene.add(roof);
-    } else {          // flat slab roof with a rooftop box
-      box(hw + 0.35, 0.22, hd + 0.35, M(rc, 0.9), hx, hh + 0.11, hz);
-      box(hw * 0.4, 0.5, hd * 0.4, M(wc, 0.95), hx, hh + 0.45, hz);
-    }
-    /* a door and two lamplit windows on the street side */
     const sideEW = doorSide === "e" || doorSide === "w";
-    const put = (mesh, along, y) => {
-      if (doorSide === "s") mesh.position.set(hx + along, y, hz + hd / 2 + 0.03);
-      else if (doorSide === "n") mesh.position.set(hx + along, y, hz - hd / 2 - 0.03);
-      else if (doorSide === "e") mesh.position.set(hx + hw / 2 + 0.03, y, hz + along);
-      else mesh.position.set(hx - hw / 2 - 0.03, y, hz + along);
-      scene.add(mesh);
-    };
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.3, 0.07), M(0x5d4028, 0.8));
-    if (sideEW) door.rotation.y = Math.PI / 2;
-    put(door, 0, 0.65);
-    const winMat = new THREE.MeshStandardMaterial({ color: 0xffca7d, emissive: 0xff9d45, emissiveIntensity: 0.55, roughness: 0.6 });
     const span = sideEW ? hd : hw;
-    [-1, 1].forEach(sgn => {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.06), winMat);
-      if (sideEW) win.rotation.y = Math.PI / 2;
-      put(win, sgn * span * 0.27, hh * 0.58);
+    const faceSign = doorSide === "s" ? 1 : doorSide === "n" ? -1 : 0;
+    const grp = new THREE.Group(); scene.add(grp);
+    const putG = (mesh, along, y, out) => {   // place on the street face, in the house group
+      if (!sideEW) mesh.position.set(hx + along, y, hz + faceSign * (hd / 2 + out));
+      else if (doorSide === "e") mesh.position.set(hx + hw / 2 + out, y, hz + along);
+      else mesh.position.set(hx - hw / 2 - out, y, hz + along);
+      if (sideEW) mesh.rotation.y = Math.PI / 2;
+      else if (faceSign < 0) mesh.rotation.y = Math.PI;
+      grp.add(mesh); return mesh;
+    };
+    const put = (mesh, along, y) => putG(mesh, along, y, 0.03);
+    /* stone foundation + timber frame: corner posts and a beam under the eaves
+       (all sized in face-local axes — putG rotates the whole face into place) */
+    putG(new THREE.Mesh(new THREE.BoxGeometry(span + 0.1, 0.5, 0.14), stoneMatT(0xa79cae, 3, 0.5)), 0, 0.25, 0.02);
+    const beamMat = woodMatT(0x8a6238, 2, 0.4);
+    putG(new THREE.Mesh(new THREE.BoxGeometry(span + 0.06, 0.2, 0.12), beamMat), 0, hh - 0.12, 0.02);
+    if (hh > 3.4) putG(new THREE.Mesh(new THREE.BoxGeometry(span + 0.04, 0.15, 0.1), beamMat), 0, hh * 0.55, 0.015);
+    [-0.5, 0.5].forEach(e => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, hh, 0.16), beamMat);
+      if (!sideEW) post.position.set(hx + e * span, hh / 2, hz + faceSign * (hd / 2 + 0.02));
+      else if (doorSide === "e") post.position.set(hx + hw / 2 + 0.02, hh / 2, hz + e * span);
+      else post.position.set(hx - hw / 2 - 0.02, hh / 2, hz + e * span);
+      post.castShadow = true; grp.add(post);
     });
+    /* tiled gable roof with overhanging eaves and a ridge cap */
+    const roofH = Math.min(1.7, hh * 0.42);
+    const roof = gableRoof(span + 0.85, (sideEW ? hw : hd) + 0.7, roofH, roofMatT(rc, 2.2, 1.6), woodMatT(0x6e5136, 1, 0.3));
+    roof.position.set(hx, hh - 0.02, hz);
+    if (sideEW) roof.rotation.y = Math.PI / 2;
+    scene.add(roof);
+    const eave = new THREE.Mesh(new THREE.BoxGeometry(span + 0.95, 0.09, 0.55), beamMat);
+    putG(eave, 0, hh - 0.06, 0.2);
+    /* door: frame, planks, step and a round knob */
+    const doorG = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.52, 0.09), beamMat); doorG.add(frame);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.38, 0.11), woodMatT(0xa8835c, 1, 1)); slab.position.z = 0.015; doorG.add(slab);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), M(0x3a3a42, 0.4));
+    knob.position.set(0.28, 0, 0.09); doorG.add(knob);
+    doorG.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    putG(doorG, 0, 0.78, 0.04);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.5), stoneMatT(0xa79cae, 1, 0.4));
+    putG(step, 0, 0.07, 0.3);
+    /* windows: lit ground floor + a shuttered pair upstairs */
+    const winFrame = (along, y, lit) => {
+      const wg = new THREE.Group();
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.68, 0.07), beamMat); wg.add(fr);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.54, 0.09), lit ? lanternMat : M(0x4a5a66, 0.35));
+      wg.add(pane);
+      const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 0.1), beamMat); wg.add(mullV);
+      const mullH = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.1), beamMat); wg.add(mullH);
+      putG(wg, along, y, 0.035);
+    };
+    [-1, 1].forEach(sgn => winFrame(sgn * span * 0.28, 1.05, true));
+    if (hh > 3.4) [-1, 1].forEach(sgn => winFrame(sgn * span * 0.26, hh * 0.78, n % 2 === 0));
+    /* shopfront dressing on most houses: awning, signboard, banner, lantern */
+    if (n % 4 !== 3){
+      const awnMat = new THREE.MeshStandardMaterial({ map: awningTex(awnCols[n % awnCols.length]), roughness: 0.95, side: THREE.DoubleSide });
+      const awnG = new THREE.Group();
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(span * 0.52, 0.05, 1.05), awnMat);
+      awn.position.set(0, 0, 0.5); awn.rotation.x = 0.42; awn.castShadow = true;
+      awnG.add(awn);
+      const scallop = new THREE.Mesh(new THREE.BoxGeometry(span * 0.52, 0.22, 0.04), awnMat);
+      scallop.position.set(0, -0.3, 0.99);
+      awnG.add(scallop);
+      putG(awnG, 0, 2.04, 0.02);
+    }
+    if (n % 3 !== 2){
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.58, 0.06),
+        new THREE.MeshStandardMaterial({ map: signTex(signWords[n % signWords.length], "#f3ead2", "#33302a"), roughness: 0.85 }));
+      const sg = new THREE.Group(); sg.add(sign);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6), beamMat);
+      rod.rotation.x = Math.PI / 2; rod.position.set(0, 0.42, -0.16); sg.add(rod);
+      putG(sg, span * 0.3, 2.55, 0.3);
+    }
+    if (n % 3 === 0){
+      const ban = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 1.55),
+        new THREE.MeshStandardMaterial({ map: bannerTex(bannerWords[n % bannerWords.length], ["#b3402e", "#2e5f86", "#3f7a3a"][n % 3]), roughness: 0.95, side: THREE.DoubleSide }));
+      putG(ban, -span * 0.38, hh - 1.05, 0.1);
+    }
+    const lg = new THREE.Group();
+    lantern(lg, 0, 0, 0, 0.9);
+    putG(lg, span * 0.21, 2.3, 0.22);
     KV_BLOCKS.push({ x: hx, z: hz, hw: hw / 2, hd: hd / 2 });
   }
   kvHouse(-13.5, 12.2, 6, 4.6, 4.2, "s");
@@ -4487,25 +4844,75 @@ function buildKonohaScene(){
   kvHouse(-5.6, 15.8, 3.6, 3.4, 3.0, "e");
   kvHouse(6.4, 16.1, 3.8, 3.6, 3.4, "w");
 
+  /* utility poles with crossarms, drooping wires and a hanging lantern —
+     each stands inside ground already covered by a neighbour's collision
+     margin (gate doors, the ramen stall, the residence), so the walkable
+     map is exactly as it was */
+  const poleMat = woodMatT(0x9a7a52, 0.7, 2);
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2118 });
+  const poleTops = [];
+  function kvPole(px, pz){
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.6, 8), poleMat);
+    post.position.y = 2.8; post.castShadow = true; g.add(post);
+    [4.9, 4.35].forEach(cy => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.09, 0.09), poleMat);
+      arm.position.y = cy; arm.castShadow = true; g.add(arm);
+      [-0.6, 0.6].forEach(ax => {
+        const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 6), M(0xe8e2d2, 0.5));
+        ins.position.set(ax, cy + 0.1, 0); g.add(ins);
+      });
+    });
+    lantern(g, 0.55, 4.0, 0.12, 0.95);
+    g.position.set(px, 0, pz);
+    scene.add(g);
+    poleTops.push(new THREE.Vector3(px, 4.9, pz), new THREE.Vector3(px, 4.35, pz));
+  }
+  kvPole(3.4, 17.6); kvPole(-3.4, 17.6); kvPole(3.6, 9.0); kvPole(-3.4, -8.6);
+  /* wires sag between the two gate poles */
+  [[4.9, -0.6], [4.9, 0.6], [4.35, -0.6], [4.35, 0.6]].forEach(([wy, ax]) => {
+    const pts = [];
+    for (let i = 0; i <= 12; i++){
+      const t = i / 12;
+      pts.push(new THREE.Vector3(-3.4 + ax + 6.8 * t, wy - Math.sin(t * Math.PI) * 0.4, 17.6));
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+  });
+
   /* Ichiraku: a little ramen stall on the main street, noren and all */
   const stall = new THREE.Group();
-  const stWood = M(0x8a6238, 0.85), stRed = M(0xb3402e, 0.9);
+  const stWood = woodMatT(0xb08a58, 1, 1), stRed = M(0xb3402e, 0.9);
   const counter = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.05, 2.9), stWood);
-  counter.position.y = 0.52; stall.add(counter);
-  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.7, 2.9), M(0xefe3c8, 0.95));
-  shelf.position.set(0.55, 0.85, 0); stall.add(shelf);
-  const stRoof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 3.3), stWood);
-  stRoof.position.y = 2.3; stall.add(stRoof);
+  counter.position.y = 0.52; counter.castShadow = true; stall.add(counter);
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.7, 2.9), plasterMat(0xf2e3c2));
+  shelf.position.set(0.55, 0.85, 0); shelf.castShadow = true; stall.add(shelf);
+  const stRoof = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 3.4),
+    new THREE.MeshStandardMaterial({ map: awningTex("#b3402e"), roughness: 0.95 }));
+  stRoof.position.y = 2.32; stRoof.rotation.z = 0.06; stRoof.castShadow = true; stall.add(stRoof);
+  const stSign = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 2.2),
+    new THREE.MeshStandardMaterial({ map: signTex("一楽", "#f3ead2", "#b3402e"), roughness: 0.85 }));
+  stSign.position.set(-0.2, 2.72, 0); stall.add(stSign);
   [[-0.65, -1.45], [0.65, -1.45], [-0.65, 1.45], [0.65, 1.45]].forEach(([ox, oz]) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), stWood);
-    post.position.set(ox, 1.15, oz); stall.add(post);
+    post.position.set(ox, 1.15, oz); post.castShadow = true; stall.add(post);
   });
+  const norenTex = canvasTex(128, 96, (x, w, h) => {
+    x.fillStyle = "#f6efdd"; x.fillRect(0, 0, w, h);
+    x.fillStyle = "#b3402e"; x.textAlign = "center";
+    x.font = "700 56px 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+    x.fillText("楽", w / 2, h / 2 + 20); x.textAlign = "left";
+  });
+  const norenMat = new THREE.MeshStandardMaterial({ map: norenTex, roughness: 0.95 });
   [-0.95, 0, 0.95].forEach(oz => {
-    const noren = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 0.85), stRed);
-    noren.position.set(-0.68, 1.92, oz); stall.add(noren);
+    const noren = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.62, 0.85), norenMat);
+    noren.position.set(-0.68, 1.95, oz); stall.add(noren);
     const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), stWood);
-    stool.position.set(-1.25, 0.25, oz); stall.add(stool);
+    stool.position.set(-1.25, 0.25, oz); stool.castShadow = true; stall.add(stool);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, 0.07, 10), M(0xf0ead8, 0.5));
+    bowl.position.set(-0.15, 1.09, oz); stall.add(bowl);
   });
+  lantern(stall, -0.7, 2.0, -1.5, 0.9);
+  lantern(stall, -0.7, 2.0, 1.5, 0.9);
   stall.position.set(4.7, 0, 10.6);
   scene.add(stall);
   KV_BLOCKS.push({ x: 4.7, z: 10.6, hw: 1.0, hd: 1.7 });
@@ -4517,28 +4924,56 @@ function buildKonohaScene(){
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.0, 6), legM);
       leg.position.set(tx + ox, 1.5, tz + oz); scene.add(leg);
     });
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.7, 12), M(0x8a97a3, 0.7));
-    tank.position.set(tx, 3.85, tz); scene.add(tank); KV.occl.push(tank);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.7, 12), M(0x5d6a72, 0.8));
-    cap.position.set(tx, 5.05, tz); scene.add(cap);
+    /* cross-braces between the legs, one diagonal per face */
+    [[0, -0.8, "x"], [0, 0.8, "x"], [-0.8, 0, "z"], [0.8, 0, "z"]].forEach(([ox, oz, axis]) => {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.3, 0.07), legM);
+      brace.position.set(tx + ox, 1.5, tz + oz);
+      if (axis === "x") brace.rotation.z = 0.46; else brace.rotation.x = 0.46;
+      scene.add(brace);
+    });
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.7, 12), woodMatT(0xa8895e, 3, 1));
+    tank.position.set(tx, 3.85, tz); tank.castShadow = true; scene.add(tank); KV.occl.push(tank);
+    [3.25, 4.45].forEach(by => {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.09, 12, 1, true), M(0x4a4238, 0.6));
+      band.position.set(tx, by, tz); scene.add(band);
+    });
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.7, 12), roofMatT(0x8a97a3, 4, 1));
+    cap.position.set(tx, 5.05, tz); cap.castShadow = true; scene.add(cap);
     KV_BLOCKS.push({ x: tx, z: tz, hw: 1.05, hd: 1.05 });
   }
   kvTower(-10.8, -1.2); kvTower(-12.8, 15.9);
 
-  /* low fences close the east and west edges */
-  [-21.8, 21.8].forEach(fx => box(0.18, 0.85, 33.5, M(0x7a5a36, 0.95), fx, 0.42, 3.1));
+  /* low fences close the east and west edges: posts and double rails */
+  [-21.8, 21.8].forEach(fx => {
+    box(0.14, 0.16, 33.5, woodMatT(0x9a7a52, 1, 8), fx, 0.82, 3.1);
+    box(0.14, 0.14, 33.5, woodMatT(0x9a7a52, 1, 8), fx, 0.38, 3.1);
+    for (let fz = -13; fz <= 19.4; fz += 2.4){
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.95, 0.2), woodMatT(0x8a6238, 0.5, 0.5));
+      post.position.set(fx, 0.47, fz); post.castShadow = true; scene.add(post);
+    }
+  });
 
   /* ---- the main gate, at your back as you arrive ---- */
-  const gateWood = M(0x74522f, 0.85), gw = M(0xe9dcbe, 0.95), gwRoof = M(0x51606b, 0.9);
+  const gateWood = woodMatT(0x9a7a52, 1, 2), gw = plasterMat(0xe9dcbe), gwRoof = roofMatT(0x7d94a0, 6, 1);
   [-13.2, 13.2].forEach(gx => {
     const seg = box(15.6, 5.4, 0.9, gw, gx, 2.7, 20.3); KV.occl.push(seg);
     box(16.0, 0.5, 1.5, gwRoof, gx, 5.65, 20.3);
+    box(16.0, 0.22, 1.1, woodMatT(0x8a6238, 6, 0.4), gx, 5.32, 20.3);
   });
   [-4.35, 4.35].forEach(gx => {
     const pil = box(1.1, 6.4, 1.1, gateWood, gx, 3.2, 20.3); KV.occl.push(pil);
+    box(1.34, 0.5, 1.34, stoneMatT(0xa79cae, 1, 0.5), gx, 0.25, 20.3);
     KV_BLOCKS.push({ x: gx, z: 20.3, hw: 0.55, hd: 0.55 });
+    /* a village banner hangs down the village face of each pillar */
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 2.1),
+      new THREE.MeshStandardMaterial({ map: bannerTex("木ノ葉", "#2e5f86"), roughness: 0.95, side: THREE.DoubleSide }));
+    ban.position.set(gx, 4.6, 19.68); ban.rotation.y = Math.PI; scene.add(ban);
   });
   box(11.8, 0.85, 1.3, gateWood, 0, 6.15, 20.3);   // the great beam
+  box(12.2, 0.28, 1.5, gwRoof, 0, 6.72, 20.3);     // tiled cap over the beam
+  const gateLanterns = new THREE.Group(); scene.add(gateLanterns);
+  lantern(gateLanterns, -2.2, 5.35, 19.55, 1.25);
+  lantern(gateLanterns, 2.2, 5.35, 19.55, 1.25);
   const leafTex = canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = "#f3ead2"; x.beginPath(); x.arc(w / 2, h / 2, w / 2 - 6, 0, Math.PI * 2); x.fill();
     x.strokeStyle = "#3f7a3a"; x.lineWidth = 17; x.lineCap = "round";
@@ -4555,8 +4990,12 @@ function buildKonohaScene(){
     new THREE.MeshStandardMaterial({ map: leafTex, transparent: true, roughness: 0.85 }));
   leaf.position.set(0, 6.15, 19.6); leaf.rotation.y = Math.PI; scene.add(leaf);
   [-1, 1].forEach(sgn => {   // the great doors, standing open
-    const doorP = box(3.9, 4.5, 0.14, M(0x8a6238, 0.85), sgn * 3.1, 2.25, 18.6, sgn * 0.85);
+    const doorP = box(3.9, 4.5, 0.14, woodMatT(0xa8835c, 2, 2), sgn * 3.1, 2.25, 18.6, sgn * 0.85);
     KV.occl.push(doorP);
+    [1.2, 3.3].forEach(dy => {   // iron bands across the planks
+      const band = box(3.92, 0.22, 0.17, M(0x3a3a42, 0.5), sgn * 3.1, dy, 18.6, sgn * 0.85);
+      band.castShadow = false;
+    });
     KV_BLOCKS.push({ x: sgn * 3.3, z: 18.7, hw: 1.15, hd: 0.75 });
   });
 
@@ -4640,7 +5079,7 @@ function konohaTick(dt){
       const len = Math.hypot(mx, mz) || 1;
       const cl = Math.min(1, len);
       const ux = mx / len, uz = mz / len;
-      const s = 3.1 * dt * cl, sy = Math.sin(KV.yaw), cy = Math.cos(KV.yaw);
+      const s = 5.4 * dt * cl * sprintMult(), sy = Math.sin(KV.yaw), cy = Math.cos(KV.yaw);
       const dx = (-sy * uz + cy * ux) * s, dz = (-cy * uz - sy * ux) * s;
       /* buildings are solid: slide along them, never through them */
       if (kvWalkFree(KV.pos.x + dx, KV.pos.z)) KV.pos.x += dx;
