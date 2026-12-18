@@ -6272,7 +6272,15 @@ window.addEventListener("resize", () => { if (GG && filter === "gallery") onGran
      kit-built districts mid-field, a painted backdrop ring and fog
      closing the distance. Same joystick / drag-look / WASD controls,
      the Run button and ‹ › viewpoints; the painting by the gate is
-     the way back to the exact spot in the hall you left. */
+     the way back to the exact spot in the hall you left.
+   · The finishing pass (this build): soft PCF shadows from the warm
+     sun, clay barrel-tile roofs alternating with the standing-seam
+     metal, chimneys and balconies and doorstep pots on the house kit,
+     market stalls, benches and an instanced bush layer at street
+     level, rock-textured mountains behind the walls — and every
+     frame finished through one cheap shader pass (bloom, warm grade,
+     vignette; see makeKvPost) with the occlusion still baked into
+     the paint and the contact blobs, so a phone holds the frame. */
 let KV = null;               // three.js world for the village
 let kvReturn = null;         // main-hall pose saved the moment you step through
 const KV_EYE = 1.62;
@@ -6313,7 +6321,7 @@ function buildKonohaWorld(){
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.16;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft shadow edges — the painted look wants shade that melts, not a hard stencil
   renderer.shadowMap.autoUpdate = false;   // shadows re-render only when the sun's anchor cell moves (see konohaTick)
   renderer.domElement.style.display = gZone === "konoha" ? "" : "none";
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
@@ -6324,6 +6332,93 @@ function buildKonohaWorld(){
          walk: makeWalk(), coarse: kvCoarse, sunCell: null };
   attachKonohaInput(renderer.domElement);
   onKonohaResize();
+  KV.post = makeKvPost(renderer);   // the grade pass: bloom + colour grade + vignette (see makeKvPost)
+}
+/* ---- the village's finishing pass -----------------------------------
+   The scene renders once into a half-float target (linear, un-tonemapped),
+   then one fullscreen shader pass finishes the frame the way a painted
+   anime background is finished: a soft bloom off the brightest paint
+   (lantern glass, sunlit stone, the sky), a warm colour grade with a
+   gentle saturation lift, ACES tone mapping, and a vignette that keeps
+   the eye in the street. One extra draw, a dozen texture taps — cheap
+   enough for a phone GPU, and it falls away to a plain direct render
+   if the target can't be created. Ambient occlusion stays where the
+   games put it: baked into the painted textures and the contact-shadow
+   blobs under everything, so it costs no passes at all. */
+function makeKvPost(renderer){
+  try {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const target = new THREE.WebGLRenderTarget(Math.max(2, size.x), Math.max(2, size.y), {
+      type: THREE.HalfFloatType, samples: (typeof KV !== "undefined" && KV && KV.coarse) ? 0 : 2, depthBuffer: true
+    });
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: target.texture },
+        uTexel: { value: new THREE.Vector2(1 / Math.max(2, size.x), 1 / Math.max(2, size.y)) },
+        uBloom: { value: 0.85 }
+      },
+      vertexShader: [
+        "varying vec2 vUv;",
+        "void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform sampler2D tDiffuse;",
+        "uniform vec2 uTexel;",
+        "uniform float uBloom;",
+        "varying vec2 vUv;",
+        "vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }",
+        "void main(){",
+        "  vec3 c = texture2D(tDiffuse, vUv).rgb;",
+        "  vec2 a = uTexel * 5.0;",
+        "  vec2 b = uTexel * 13.0;",
+        "  vec3 blur = texture2D(tDiffuse, vUv + vec2(a.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(a.x, 0.0)).rgb",
+        "            + texture2D(tDiffuse, vUv + vec2(0.0, a.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, a.y)).rgb",
+        "            + texture2D(tDiffuse, vUv + b).rgb + texture2D(tDiffuse, vUv - b).rgb",
+        "            + texture2D(tDiffuse, vUv + vec2(b.x, -b.y)).rgb + texture2D(tDiffuse, vUv + vec2(-b.x, b.y)).rgb;",
+        "  blur *= 0.125;",
+        "  vec3 bright = max(blur - vec3(0.72), vec3(0.0));",
+        "  c += bright * bright * 2.4 * uBloom + bright * 0.35 * uBloom;   // the glow, strongest where the paint is hottest",
+        "  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));",
+        "  c = mix(vec3(lum), c, 1.14);                                  // saturation lift",
+        "  c *= vec3(1.06, 1.0, 0.92);                                   // the warm grade: sun-side yellows up, shadows stay cool",
+        "  c += vec3(0.014, 0.007, 0.0) * (1.0 - clamp(lum, 0.0, 1.0));  // warm lift in the shade",
+        "  c = aces(c * 1.16);",
+        "  c = pow(max(c, vec3(0.0)), vec3(0.4545));",
+        "  float d = distance(vUv, vec2(0.5, 0.46));",
+        "  c *= mix(0.66, 1.0, smoothstep(0.95, 0.38, d));               // the gentle vignette",
+        "  gl_FragColor = vec4(c, 1.0);",
+        "}"
+      ].join("\n"),
+      depthTest: false, depthWrite: false
+    });
+    const postScene = new THREE.Scene();
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    quad.frustumCulled = false;
+    postScene.add(quad);
+    return { target, mat, scene: postScene, cam: new THREE.Camera(), size: new THREE.Vector2() };
+  } catch (err){ return null; }
+}
+const kvDbSize = new THREE.Vector2();
+function renderKonohaFrame(){
+  const post = KV.post;
+  if (!post || !KV.scene){ KV.renderer.render(KV.scene, KV.camera); return; }
+  try {
+    KV.renderer.getDrawingBufferSize(kvDbSize);
+    if (post.target.width !== kvDbSize.x || post.target.height !== kvDbSize.y){
+      post.target.setSize(kvDbSize.x, kvDbSize.y);
+      post.mat.uniforms.uTexel.value.set(1 / kvDbSize.x, 1 / kvDbSize.y);
+    }
+    const prevTone = KV.renderer.toneMapping;
+    KV.renderer.toneMapping = THREE.NoToneMapping;   // the pass tone-maps itself; never twice
+    KV.renderer.setRenderTarget(post.target);
+    KV.renderer.render(KV.scene, KV.camera);
+    KV.renderer.setRenderTarget(null);
+    KV.renderer.toneMapping = prevTone;
+    KV.renderer.render(post.scene, post.cam);
+  } catch (err){
+    KV.post = null;
+    try { KV.renderer.setRenderTarget(null); KV.renderer.render(KV.scene, KV.camera); } catch (e2){}
+  }
 }
 function onKonohaResize(){
   if (!KV) return;
@@ -6540,7 +6635,7 @@ function buildKonohaScene(){
   const block = (x, z, hw, hd) => KV_BLOCKS.push({ x, z, hw, hd });
   /* painted contact shadow — the games bake most street shadow in */
   const blobGeo = new THREE.PlaneGeometry(1, 1);
-  const blobMat = new THREE.MeshBasicMaterial({ color: 0x33270F, transparent: true, opacity: 0.23, depthWrite: false });
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x33270F, transparent: true, opacity: 0.28, depthWrite: false });
   const blob = (x, z, w, d) => {
     const m = new THREE.Mesh(blobGeo, blobMat);
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); m.scale.set(w, d, 1);
@@ -6637,6 +6732,33 @@ function buildKonohaScene(){
       x.fillStyle = "rgba(60,44,28,.16)"; x.fillRect(0, y0 + rh - 9, w, 6);        // grime gathering above the joint
     }
   });
+  /* clay barrel tiles, painted the same way as the metal roofing —
+     near-grey so the material tint does the colour: rows of half-round
+     tiles running down the slope, each with a lit crown, a shadowed
+     channel beside it, and a dark lip where the row below begins.
+     A third of the village roofs wear these; the rest keep the seams. */
+  const tileTexBase = canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = "#C9C2B4"; x.fillRect(0, 0, w, h);
+    const tw = 32, rows = 4, rh = h / rows;
+    for (let r = 0; r < rows; r++){
+      const y0 = r * rh, off = (r % 2) * (tw / 2);
+      for (let cx = -1; cx < w / tw + 1; cx++){
+        const cxp = cx * tw + off;
+        const l = 72 + rnd() * 10;
+        x.fillStyle = "hsl(30,8%," + (l - 14) + "%)"; x.fillRect(cxp, y0, tw, rh);          // the channel between tiles
+        const g = x.createLinearGradient(cxp, 0, cxp + tw, 0);
+        g.addColorStop(0, "rgba(52,38,26,.4)"); g.addColorStop(0.3, "hsl(34,10%," + l + "%)");
+        g.addColorStop(0.52, "hsl(36,12%," + Math.min(92, l + 9) + "%)"); g.addColorStop(0.78, "hsl(32,9%," + l + "%)");
+        g.addColorStop(1, "rgba(52,38,26,.42)");
+        x.fillStyle = g;
+        x.beginPath(); x.ellipse(cxp + tw / 2, y0 + rh + 6, tw / 2, rh + 6, 0, Math.PI, 0); x.fill();   // the half-round crown
+        x.fillStyle = g; x.fillRect(cxp, y0, tw, rh - 5);
+        if (rnd() < 0.35){ x.fillStyle = "rgba(96,66,40,.12)"; x.fillRect(cxp + 4 + rnd() * 18, y0, 3.5, rh * (0.4 + rnd() * 0.5)); }
+      }
+      x.fillStyle = "rgba(42,26,18,.8)"; x.fillRect(0, y0 + rh - 4, w, 4);                    // the row's lip shadow
+      x.fillStyle = "rgba(255,252,244,.35)"; x.fillRect(0, y0 + rh, w, 1.8);                  // its lit edge
+    }
+  });
   const stoneTexBase = canvasTex(512, 512, (x, w, h) => {
     x.fillStyle = "#B3A58F"; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 52; i++){
@@ -6676,6 +6798,7 @@ function buildKonohaScene(){
   const plasterMat = c => MT(plasterTexBase, c, 1.6, 1.2);
   const woodMatT = (c, rx, ry) => MT(woodTexBase, c == null ? 0xffffff : c, rx || 1, ry || 1);
   const roofMatT = (c, rx, ry) => MT(roofTexBase, c, rx || 2, ry || 2);
+  const tileMatT = (c, rx, ry) => MT(tileTexBase, c, rx || 2.4, ry || 2);
   const stoneMatT = (c, rx, ry) => MT(stoneTexBase, c == null ? 0xffffff : c, rx || 3, ry || 2);
   const facadeMats = [0, 1, 2, 3, 4, 5].map(v => TM(facadeTex(v), 0xffffff));
   const signTex = (txt, bg, fg) => canvasTex(256, 128, (x, w, h) => {
@@ -6750,7 +6873,7 @@ function buildKonohaScene(){
   const sun = new THREE.DirectionalLight(0xFFE0AC, 1.95);
   sun.position.set(26, 36, 74);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(KV.coarse ? 1024 : 2048, KV.coarse ? 1024 : 2048);
+  sun.shadow.mapSize.set(1024, 1024);   // low-res soft shadows: PCF-soft blurs the texel steps away, and a 1k map is a fraction of the fill cost on a phone
   sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
   sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
   sun.shadow.camera.near = 2; sun.shadow.camera.far = 160;
@@ -6779,10 +6902,17 @@ function buildKonohaScene(){
     cl.position.set(cx, cy, cz);
     scene.add(cl);
   });
-  /* hazy forested ridges far off */
-  [[-70, -110, 30, 0x7E8F6D], [30, -125, 38, 0x93A37E], [90, -100, 26, 0x7E8F6D], [-110, 90, 24, 0x93A37E], [80, 110, 28, 0x7E8F6D], [-40, 130, 30, 0x93A37E]].forEach(([hx, hz, hh, col]) => {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(hh * 1.3, hh, 7), new THREE.MeshBasicMaterial({ color: col }));
+  /* hazy forested ridges far off — the nearer pair wear the cliff's own
+     painted rock, tinted down into forest green-grey, so the backdrop
+     reads as real mountains in the same hand as the monument instead of
+     flat paper cones; the far ring stays flat colour, lost in the fog */
+  [[-70, -110, 30, 0x7E8F6D], [30, -125, 38, 0x93A37E], [90, -100, 26, 0x7E8F6D], [-110, 90, 24, 0x93A37E], [80, 110, 28, 0x7E8F6D], [-40, 130, 30, 0x93A37E]].forEach(([hx, hz, hh, col], hi) => {
+    const hillMat = hi < 3
+      ? TM(rep(stoneTexBase.clone(), 2, 1.4), col)
+      : new THREE.MeshBasicMaterial({ color: col });
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(hh * 1.3, hh, 9), hillMat);
     hill.position.set(hx, hh / 2 - 2, hz);
+    hill.rotation.y = hx * 0.7;
     scene.add(hill);
   });
   /* painted backdrop ring: far rooftops and treeline as flat paintings —
@@ -7303,15 +7433,58 @@ function buildKonohaScene(){
     const body = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), facadeMats[n % facadeMats.length]);
     body.position.y = hh / 2; body.castShadow = true; body.receiveShadow = true;
     grp.add(body); KV.occl.push(body);
+    hull(body, 1.018);   // the slight ink outline every painted building wears — a thin dark rim where wall meets sky
     const found = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.24, 0.55, hd + 0.24), stoneMatT(0xA79CAE, 3, 0.5));
     found.position.y = 0.27; found.receiveShadow = true; grp.add(found);
     const roofH = Math.min(2.1, hh * 0.44);
     const roofTint = opts.roof || roofTints[n % roofTints.length];
-    const roof = gableRoof(hw + 0.9, hd + 0.75, roofH, roofMatT(roofTint, 2.4, 1.7), woodMatT(0x6E5136, 1, 0.3));
+    /* every third roof is clay barrel tile, the rest standing-seam metal —
+       two roof languages alternating down the street, like the real village */
+    const roofSurf = n % 3 === 2 ? tileMatT(roofTint, 2.6, 2) : roofMatT(roofTint, 2.4, 1.7);
+    const roof = gableRoof(hw + 0.9, hd + 0.75, roofH, roofSurf, woodMatT(0x6E5136, 1, 0.3));
     roof.position.y = hh - 0.02;
     grp.add(roof);
+    if (n % 3 !== 0){   /* a stone chimney with a capped top, punching through the back slope — most houses burn wood, most roofs should say so */
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.35, 0.52), stoneMatT(0x9A8B7A, 1, 1));
+      chim.position.set(hw * 0.27, hh + roofH * 0.52, -hd * 0.14); chim.castShadow = true; grp.add(chim);
+      const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.13, 0.7), stoneMatT(0x7E7264, 1, 0.4));
+      chimCap.position.set(hw * 0.27, hh + roofH * 0.52 + 0.72, -hd * 0.14); grp.add(chimCap);
+    }
+    if (hh >= 3.9 && n % 2 === 1){   /* a balcony off the upper street window on the taller houses: slab, rail, two diagonal braces, and a pot of flowers on it */
+      const wyB = Math.min(hh - 0.95, hh * 0.68);
+      const balc = new THREE.Group();
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 0.92), woodMatT(0x8A6238, 1, 0.5));
+      slab.position.set(0, 0, 0.42); slab.castShadow = true; balc.add(slab);
+      const railM = woodMatT(0x5E4028, 1, 0.3);
+      const railTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 0.07), railM);
+      railTop.position.set(0, 0.52, 0.84); balc.add(railTop);
+      [-0.78, -0.39, 0, 0.39, 0.78].forEach(rx => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.06), railM);
+        post.position.set(rx, 0.28, 0.84); balc.add(post);
+      });
+      [-0.62, 0.62].forEach(bx => {
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.08), railM);
+        brace.position.set(bx, -0.32, 0.28); brace.rotation.x = 0.7; balc.add(brace);
+      });
+      const bpot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 8), T(0xB0512F));
+      bpot.position.set(-0.6, 0.15, 0.5); balc.add(bpot);
+      const bfl = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 6), T(0xE86A92));
+      bfl.position.set(-0.6, 0.34, 0.5); balc.add(bfl);
+      balc.position.set(hw * 0.31, wyB - 0.72, hd / 2);
+      grp.add(balc);
+    }
+    if (n % 2 === 0){   /* clay pots by the door — one with a green top, one plain, the universal doorstep clutter */
+      [-1.12, 1.12].forEach((px, pi) => {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 8), T(0xB0512F));
+        pot.position.set(px, 0.15, hd / 2 + 0.52); pot.castShadow = true; grp.add(pot);
+        if (pi === 0){
+          const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), T(0x4E8A38));
+          top.position.set(px, 0.42, hd / 2 + 0.52); grp.add(top);
+        }
+      });
+    }
     if (n % 3 === 1){   /* a second, smaller roof stacked on the first at a slight angle — the layered-roof silhouette all over the reference village */
-      const cap2 = gableRoof(hw * 0.58, hd * 0.6, roofH * 0.52, roofMatT(roofTint, 1.6, 1.2), woodMatT(0x6E5136, 1, 0.3));
+      const cap2 = gableRoof(hw * 0.58, hd * 0.6, roofH * 0.52, n % 3 === 2 ? tileMatT(roofTint, 1.8, 1.4) : roofMatT(roofTint, 1.6, 1.2), woodMatT(0x6E5136, 1, 0.3));
       cap2.position.y = hh + roofH * 0.82; cap2.rotation.y = 0.05;
       grp.add(cap2);
     }
@@ -7496,13 +7669,13 @@ function buildKonohaScene(){
   }
   const S = 0, N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;
   /* main street storefronts — the commercial heart, gate to plaza */
-  kvHouse(11, 48, 7, 5, 4.4, W, { sign: "宿屋" });
+  kvHouse(11, 48, 7, 5, 5.6, W, { sign: "宿屋" });
   kvHouse(11, 38, 6.4, 5, 3.6, W, {});
   kvHouse(11, 16, 6.6, 5, 4.0, W, { sign: "甘栗甘", roof: 0xB0512F });
   kvHouse(11, 4, 6.2, 5, 3.4, W, {});
   kvHouse(11, -10, 6.8, 5, 4.2, W, { sign: "酒茶屋" });
   kvHouse(11, -20, 6.2, 5, 3.8, W, {});
-  kvHouse(-11, 44, 6.6, 5, 4.6, E, {});
+  kvHouse(-11, 44, 6.6, 5, 5.4, E, {});
   kvHouse(-11, 31, 7, 5, 4.0, E, { sign: "焼肉Q", roof: 0xB0512F });
   kvHouse(-11, 20, 6.2, 5, 3.5, E, { sign: "団子" });
   kvHouse(-11, 8, 6.4, 5, 4.3, E, {});
@@ -7510,7 +7683,7 @@ function buildKonohaScene(){
   kvHouse(-11, -18, 6.6, 5, 4.1, E, {});
   /* shopping cross street */
   kvHouse(-17, 11.5, 6.4, 4.6, 3.9, S, { sign: "花屋" });
-  kvHouse(17, 11.5, 6.2, 4.6, 4.2, S, { sign: "本屋" });
+  kvHouse(17, 11.5, 6.2, 4.6, 5.1, S, { sign: "本屋" });
   kvHouse(-19, 24.5, 6.6, 4.6, 3.6, N, {});
   kvHouse(20, 24.5, 6.4, 4.6, 4.4, N, { sign: "武器" });
   kvHouse(33, 11.5, 6.2, 4.6, 3.8, S, {});
@@ -7518,7 +7691,7 @@ function buildKonohaScene(){
   /* ring streets and middle districts */
   kvHouse(31, 42, 6.4, 5, 4.2, W, {});
   kvHouse(31, 27, 6.2, 5, 3.6, W, {});
-  kvHouse(31, 6, 6.6, 5, 4.5, W, { sign: "茶屋" });
+  kvHouse(31, 6, 6.6, 5, 5.2, W, { sign: "茶屋" });
   kvHouse(31, -8, 6.2, 5, 3.7, W, {});
   kvHouse(31, -20, 6.4, 5, 4.1, W, {});
   kvHouse(-31, 14, 6.2, 5, 3.9, E, {});
@@ -7532,14 +7705,14 @@ function buildKonohaScene(){
   kvHouse(-17, -29.5, 6.6, 4.6, 4.0, S, { sign: "資料室" });
   kvHouse(17, -29.5, 6.4, 4.6, 3.8, S, { sign: "待機所" });
   /* south residential */
-  kvHouse(-19, 50.5, 6.6, 5, 4.4, N, {});
+  kvHouse(-19, 50.5, 6.6, 5, 5.3, N, {});
   kvHouse(19, 50.5, 6.4, 5, 3.9, N, {});
   kvHouse(-36, 50.5, 6.2, 5, 4.1, N, {});
   kvHouse(36, 52, 6.6, 5, 4.3, N, {});
   kvHouse(-52, 50, 6.2, 5, 3.7, N, {});
   kvHouse(54, 50, 6.4, 5, 4.0, N, {});
   /* north-east residential */
-  kvHouse(52, -14, 6.4, 5, 4.2, W, {});
+  kvHouse(52, -14, 6.4, 5, 5.0, W, {});
   kvHouse(52, -28, 6.2, 5, 3.8, W, {});
   kvHouse(64, -6, 6.2, 5, 4.0, W, {});
   /* the Ninja Academy: wide block, broad roof, the swing tree out front */
@@ -8078,6 +8251,119 @@ function buildKonohaScene(){
     block(bx, bz, 0.45, 0.45);
   });
 
+  /* ---- market stalls, benches, bushes and boulders: the street-level
+     layer that makes the village feel lived in. Stalls and benches are
+     a handful of groups; the bushes and their flower dots are two
+     InstancedMeshes for the whole village — hundreds of soft shapes
+     for two draw calls. ---- */
+  function kvStall(sx, sz, ry, canopyCol, goodsCols){
+    const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = ry; scene.add(g);
+    const wood = woodMatT(0xA8835C, 1, 1);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 0.8), wood);
+    counter.position.set(0, 0.48, 0.25); counter.castShadow = true; g.add(counter);
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.45, 0.34), woodMatT(0x8A6238, 1, 1));
+    shelf.position.set(0, 0.72, -0.62); shelf.castShadow = true; g.add(shelf);
+    [[-1.28, 0.62], [1.28, 0.62], [-1.28, -0.62], [1.28, -0.62]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.35, 6), wood);
+      post.position.set(px, 1.17, pz); post.castShadow = true; g.add(post);
+    });
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.07, 1.75),
+      new THREE.MeshToonMaterial({ map: awningTex(canopyCol), gradientMap: ramp, side: THREE.DoubleSide }));
+    canopy.position.set(0, 2.38, 0); canopy.rotation.x = 0.13; canopy.castShadow = true; g.add(canopy);
+    goodsCols.forEach((col, gi) => {
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.155, 8, 7), T(col));
+      fruit.position.set(-0.85 + gi * 0.43, 1.06, 0.25 + (gi % 2) * 0.18); g.add(fruit);
+      const fruit2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 7), T(col));
+      fruit2.position.set(-0.85 + gi * 0.43, 1.24, 0.28); g.add(fruit2);
+    });
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.58, 0.58), wood);
+    crate.position.set(1.62, 0.29, 0.3); crate.rotation.y = 0.4; crate.castShadow = true; g.add(crate);
+    lantern(g, -1.15, 1.98, 0.66, 0.85);
+    const turnedS = Math.abs(Math.sin(ry)) > 0.5;
+    block(sx, sz, turnedS ? 0.95 : 1.5, turnedS ? 1.5 : 0.95);
+    blob(sx, sz, 4.1, 3.4);
+  }
+  kvStall(8.6, 10.5, -Math.PI / 2, "#3A5F9E", [0xE86A2A, 0xF2C14E, 0xC23A24, 0x8FC97A, 0xE86A2A]);
+  kvStall(-8.4, -13.9, Math.PI / 2, "#C23A24", [0xF2A7C3, 0xF6EFDD, 0x8FC97A, 0xF2A7C3, 0xF6EFDD]);
+  kvStall(14, 24.9, Math.PI, "#5D7F4A", [0xC23A24, 0xE86A2A, 0xF2C14E, 0xC23A24, 0xE86A2A]);
+  function kvBench(bx, bz, ry){
+    const g = new THREE.Group(); g.position.set(bx, 0, bz); g.rotation.y = ry; scene.add(g);
+    const seatM = woodMatT(0xA8835C, 1, 1), legM = woodMatT(0x6E5136, 1, 0.5);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.11, 0.52), seatM);
+    seat.position.y = 0.46; seat.castShadow = true; g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.5, 0.09), seatM);
+    back.position.set(0, 0.86, -0.26); back.rotation.x = -0.12; back.castShadow = true; g.add(back);
+    [-0.78, 0.78].forEach(lx => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.46, 0.46), legM);
+      leg.position.set(lx, 0.23, 0); g.add(leg);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.62, 0.09), legM);
+      post.position.set(lx, 0.72, -0.27); g.add(post);
+    });
+    const turnedB = Math.abs(Math.sin(ry)) > 0.5;
+    block(bx, bz, turnedB ? 0.4 : 1.0, turnedB ? 1.0 : 0.4);
+    blob(bx, bz, 2.4, 1.4);
+  }
+  kvBench(7.4, 30, -Math.PI / 2); kvBench(-7.4, -2, Math.PI / 2);
+  kvBench(-5.5, -29.6, Math.PI); kvBench(5.5, -29.6, Math.PI);
+  kvBench(-29, 25.2, 0.5); kvBench(44.5, 18.5, -Math.PI / 2);
+  /* rock outcrops where the cliff meets the ground, and at the wall's west end */
+  [[-58, -50, 2.6], [58, -52, 3.2], [-64, 40, 2.2], [63, -44, 1.8]].forEach(([ox, oz, os]) => {
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(os, 1), stoneMatT(0xC99A68, 1.4, 1));
+    rock.position.set(ox, os * 0.42, oz); rock.scale.y = 0.72;
+    rock.rotation.set(oz * 0.3, ox * 0.2, ox);
+    rock.castShadow = true; rock.receiveShadow = true;
+    scene.add(rock); KV.occl.push(rock);
+    block(ox, oz, os * 0.8, os * 0.8); blob(ox, oz, os * 2.6, os * 2.6);
+  });
+  /* the bush layer: soft layered mounds along the street edges, the
+     plaza rim, the park, the river bank and the wall's foot — placed
+     in zones, then filtered against every registered footprint so no
+     bush ever grows through a building, a stall or a bench */
+  {
+    const bushSpots = [];
+    const bushZone = (x0, x1, z0, z1, n) => {
+      for (let i = 0; i < n; i++) bushSpots.push({ x: x0 + rnd() * (x1 - x0), z: z0 + rnd() * (z1 - z0), s: 0.45 + rnd() * 0.65 });
+    };
+    bushZone(-8.3, -7.3, -30, 60, 13); bushZone(7.3, 8.3, -30, 60, 13);
+    bushZone(-14, 14, -31.5, -28.6, 8);
+    bushZone(-52, -22, -16, 12, 15);
+    bushZone(70.3, 71.9, -6, 60, 9);
+    bushZone(-60, 60, 62.6, 64.4, 11);
+    bushZone(42, 64, 30.5, 33.5, 6);
+    bushZone(-56, 56, -55.2, -53.6, 8);
+    bushZone(-63, 63, -47, -45.5, 7);
+    const clear = bushSpots.filter(p => {
+      if (Math.hypot(p.x + 36, p.z + 2) < 5.6) return false;   // the park pond stays clear
+      for (let i = 0; i < KV_BLOCKS.length; i++){
+        const b = KV_BLOCKS[i];
+        if (Math.abs(p.x - b.x) < b.hw + 0.55 && Math.abs(p.z - b.z) < b.hd + 0.55) return false;
+      }
+      return true;
+    });
+    const bushGeo = new THREE.IcosahedronGeometry(1, 1);
+    const bushDark = new THREE.InstancedMesh(bushGeo, T(0x356B2A), clear.length);
+    const bushMid = new THREE.InstancedMesh(bushGeo, T(0x55853A), clear.length);
+    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 6, 5),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ramp }), clear.length * 2);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sv = new THREE.Vector3();
+    const dotCols = [new THREE.Color(0xE86A92), new THREE.Color(0xF2C14E), new THREE.Color(0xF6EFDD), new THREE.Color(0xC23A24)];
+    let di = 0;
+    clear.forEach((p, i) => {
+      e.set(0, rnd() * 3.1, 0); q.setFromEuler(e);
+      v.set(p.x, p.s * 0.42, p.z); sv.set(p.s * 1.25, p.s * 0.78, p.s * 1.15);
+      m4.compose(v, q, sv); bushDark.setMatrixAt(i, m4);
+      v.set(p.x + 0.14 * p.s, p.s * 0.66, p.z - 0.08 * p.s); sv.set(p.s * 0.88, p.s * 0.6, p.s * 0.8);
+      m4.compose(v, q, sv); bushMid.setMatrixAt(i, m4);
+      for (let k = 0; k < 2; k++){
+        v.set(p.x + (rnd() - 0.5) * p.s * 1.5, p.s * (0.62 + rnd() * 0.3), p.z + (rnd() - 0.5) * p.s * 1.3);
+        sv.set(1, 1, 1); m4.compose(v, q, sv);
+        dots.setMatrixAt(di, m4); dots.setColorAt(di, dotCols[(i + k) % dotCols.length]); di++;
+      }
+    });
+    dots.count = di;
+    [bushDark, bushMid, dots].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); });
+  }
+
   /* ---- the painting, standing by the gate: the way back ---- */
   const portal = new THREE.Group();
   const pBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 0.8), T(0x8D8272));
@@ -8233,7 +8519,7 @@ function startKonohaLoop(){
     KV.raf = requestAnimationFrame(step);
     const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
     last = now;
-    try { konohaTick(dt); KV.renderer.render(KV.scene, KV.camera); }
+    try { konohaTick(dt); renderKonohaFrame(); }
     catch (err){ KV.running = false; }
   };
   KV.raf = requestAnimationFrame(step);
