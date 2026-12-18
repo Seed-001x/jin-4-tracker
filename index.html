@@ -411,13 +411,36 @@
     -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
   }
   .g-insp-actions select option{color:#14100a}
-  /* controller-connected pill, inside the stage so it shows in fullscreen too */
+  /* controller-connected pill, inside the stage so it shows in fullscreen
+     too — and it's a real button: tap/click it (or focus it and press the
+     pad's Interact button) to open the Controller sheet right there,
+     fullscreen and immersive included, no trip back to the page header */
   .g-padpill{
-    position:absolute; right:12px; bottom:172px; z-index:5; pointer-events:none;
+    position:absolute; right:12px; bottom:172px; z-index:5; pointer-events:auto;
+    display:inline-flex; align-items:center; gap:6px; min-height:0; cursor:pointer;
     background:rgba(9,10,17,.62); color:#fff; border:1px solid rgba(255,255,255,.35);
-    border-radius:999px; padding:5px 11px; font-size:11.5px; font-weight:700; letter-spacing:.04em;
+    border-radius:999px; padding:6px 12px; font:inherit; font-size:11.5px; font-weight:700; letter-spacing:.04em;
     -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
   }
+  .g-padpill:active{transform:scale(.95); background:rgba(9,10,17,.85)}
+  .g-padpill:focus-visible{outline:2px solid #fff; outline-offset:2px}
+  /* the D-pad's focus highlight while a menu / sheet / the Options
+     bar is open — deliberately loud, so it reads across the room */
+  .pad-focus{outline:3px solid var(--accent) !important; outline-offset:2px; box-shadow:0 0 0 6px rgba(240,100,35,.30) !important}
+  /* centre crosshair: one shared stage, so one mark serves all three
+     worlds — it names the exact view centre that tap / Interact /
+     hanging already work from. Small and quiet; gone while Inspect or
+     a sheet covers the view. */
+  .g-cross{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:4;
+    pointer-events:none; opacity:.85; filter:drop-shadow(0 0 2px rgba(0,0,0,.85));
+  }
+  .g-stage.inspecting .g-cross{display:none}
+  .g-stage:has(.scrim.open) .g-cross{display:none}
+  /* controller sheet: look-sensitivity slider row */
+  .pad-sens{margin:14px 0 2px}
+  .pad-sens label{display:flex; align-items:baseline; justify-content:space-between; font-weight:700; font-size:14px; margin-bottom:6px}
+  .pad-sens input[type="range"]{width:100%; accent-color:var(--accent); min-height:0; padding:0}
   .rp-bind{font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--ink2); white-space:nowrap; flex:0 0 auto}
   /* the touch Jump button: a glass puck on the right, mirroring the
      joystick on the left */
@@ -559,6 +582,7 @@
   /* while Inspect is open the hall's own controls step aside */
   .g-stage.inspecting .g-hud,
   .g-stage.inspecting .g-joy,
+  .g-stage.inspecting .g-cross,
   .g-stage.inspecting .gg-bar,
   .g-stage.inspecting .gg-toggle,
   .g-stage.inspecting .gg-snap{visibility:hidden; pointer-events:none}
@@ -862,13 +886,35 @@
           <option value="xl">Size · XL</option>
           <option value="huge">Size · Huge</option>
         </select>
+        <select class="gg-wallsel" id="ggRoomFrameSel" aria-label="Frame style for the whole room you are standing in — applies in one tap">
+          <option value="gold">Room frame · Gold</option>
+          <option value="black">Room frame · Black</option>
+          <option value="walnut">Room frame · Walnut</option>
+          <option value="silver">Room frame · Silver</option>
+          <option value="none">Room frame · No frame</option>
+        </select>
+        <select class="gg-wallsel" id="ggRowFrameSel" aria-label="Frame style for a side-by-side row — the selected piece's row, or the row nearest you">
+          <option value="" selected>Row frame · pick a style</option>
+          <option value="gold">Row · Gold</option>
+          <option value="black">Row · Black</option>
+          <option value="walnut">Row · Walnut</option>
+          <option value="silver">Row · Silver</option>
+          <option value="none">Row · No frame</option>
+        </select>
+        <button class="toolbtn" id="ggPadBtn" aria-haspopup="dialog">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px"><path d="M6 9h4M8 7v4M15 10h.01M18 8h.01M17.3 5H6.7a5 5 0 0 0-4.9 6l1.1 5A3 3 0 0 0 5.8 18.4c.8 0 1.6-.3 2.2-.9L9.5 16h5l1.5 1.5c.6.6 1.4.9 2.2.9a3 3 0 0 0 2.9-2.4l1.1-5A5 5 0 0 0 17.3 5Z"/></svg>Controller
+        </button>
       </div>
       <div class="gg-snap hidden" id="ggSnap" aria-hidden="true"></div>
       <div class="g-jump" id="gJump">
         <button class="g-jump-btn" id="gJumpBtn" aria-label="Jump — hop over low obstacles like the gallery benches">▲</button>
         <span class="g-jump-label">Jump</span>
       </div>
-      <div class="g-padpill hidden" id="padPill">Controller connected</div>
+      <button type="button" class="g-padpill hidden" id="padPill" aria-haspopup="dialog" aria-label="Controller connected — open controller settings">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+        Controller connected
+      </button>
+      <div class="g-cross" id="gCross" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="1.6" stroke-linecap="round"><path d="M11 2.5v4M11 15.5v4M2.5 11h4M15.5 11h4"/><circle cx="11" cy="11" r="1.15" fill="rgba(255,255,255,.92)" stroke="none"/></svg></div>
       <div class="g-fade" id="gFade" aria-hidden="true"></div>
       <!-- inspect lives INSIDE the stage: the piece pops out right here, in
            the world — fullscreen included — never in a page popup outside it -->
@@ -1082,7 +1128,11 @@
     <button class="x" data-close aria-label="Close">✕</button>
     <h3>Controller</h3>
     <p id="padStatus">No controller detected yet — connect one and press any button.</p>
-    <p>Left stick walks — push further to go faster, just like the touch joystick. Right stick looks. Those two are fixed; every action below can be moved to any button: tap Assign, then press the controller button you want for it. If that button was doing something else, the two swap.</p>
+    <p>Left stick walks — push further to go faster, just like the touch joystick. Right stick looks. The D-pad navigates menus while one is open — move the orange highlight, Interact presses what's highlighted, and Left/Right adjusts a highlighted picker or slider. Those are fixed; every action below can be moved to any button: tap Assign, then press the controller button you want for it. If that button was doing something else, the two swap.</p>
+    <div class="pad-sens">
+      <label for="padSens">Look sensitivity <span class="rp-bind" id="padSensVal">50</span></label>
+      <input type="range" id="padSens" min="0" max="100" step="1" value="50" aria-label="Controller look sensitivity, 0 to 100" />
+    </div>
     <div id="padRows"></div>
     <div class="row">
       <button class="toolbtn" id="padReset">Reset to defaults</button>
@@ -1170,7 +1220,7 @@ let gridDensity = "large";   // tile size: "large" (2 across) | "dense" (small p
 let filter = "all", query = "";
 const STORE_KEY = "jin4-tracker-v1";
 function saveState(){
-  const data = JSON.stringify({ qty: state.qty, want: state.want, serial: state.serial, prefs: GALLERY_PREFS, hangings: HANGINGS, grid: gridDensity, roomFrames: GG_ROOM_FRAME_PREFS, padMap: PAD_MAP });
+  const data = JSON.stringify({ qty: state.qty, want: state.want, serial: state.serial, prefs: GALLERY_PREFS, hangings: HANGINGS, grid: gridDensity, roomFrames: GG_ROOM_FRAME_PREFS, padMap: PAD_MAP, padSens: PAD_SENS });
   try { localStorage.setItem(STORE_KEY, data); return; } catch(e){}
   try { sessionStorage.setItem(STORE_KEY, data); } catch(e){}
 }
@@ -1217,6 +1267,7 @@ function restoreSaved(){
         wall: mig.wall,
         u: mig.u,
         frame: (FRAME_STYLES[h.frame] || h.frame === "none") ? h.frame : "room",
+        rowFrame: (FRAME_STYLES[h.rowFrame] || h.rowFrame === "none") ? h.rowFrame : undefined,
         y: Math.max(0.4, Math.min(3.9, parseFloat(h.y) || 1.95)),
         size: HANG_SIZE[h.size] ? h.size : "medium"
       });
@@ -1236,6 +1287,7 @@ function restoreSaved(){
       if (Number.isInteger(v) && v >= 0 && v < 24) PAD_MAP[k] = v;
     });
   }
+  if (typeof obj.padSens === "number" && isFinite(obj.padSens)) PAD_SENS = Math.max(0, Math.min(100, Math.round(obj.padSens)));
   Object.keys(cardEls).forEach(id => { const r = cardEls[id]; if (r.serIn) r.serIn.value = state.serial[id] || ""; });
 }
 
@@ -1714,6 +1766,7 @@ const gKeys = { fwd:false, back:false, left:false, right:false };
 const gJoyVec = { x: 0, y: 0 };   // joystick: x = strafe right, y = forward, each -1..1 (analog)
 const gpVec = { x: 0, y: 0 };     // gamepad left stick, same convention as the touch joystick
 let gpRun = false;                // gamepad Run button currently held
+let gpDriving = false;            // pad stick is actively driving movement this frame — walk uses the direct, no-ramp response for it
 let gRunToggle = false;            // Run button (tap to toggle) — works on touch and desktop
 let gShiftDown = false;            // hold Shift to run on desktop
 function sprintMult(){ return (gRunToggle || gShiftDown || gpRun) ? 1.85 : 1; }
@@ -2334,7 +2387,7 @@ function activeWalk(){
   if (gZone === "konoha") return KV ? KV.walk : null;
   return G ? G.walk : null;
 }
-function walkStep(st, mx, mz, yaw, dt, speed){
+function walkStep(st, mx, mz, yaw, dt, speed, direct){
   let tvx = 0, tvz = 0;
   if (mx || mz){
     const len = Math.hypot(mx, mz) || 1, cl = Math.min(1, len), ux = mx / len, uz = mz / len;
@@ -2342,7 +2395,19 @@ function walkStep(st, mx, mz, yaw, dt, speed){
     tvx = (-sy * uz + cy * ux) * speed * cl;
     tvz = (-cy * uz - sy * ux) * speed * cl;
   }
-  const k = Math.min(1, ((mx || mz) ? 9 : 13) * dt);
+  /* Keyboard / touch keep the eased walking feel (velocity lerps toward
+     the target). The gamepad passes direct=true: velocity IS the target
+     from the very first frame — no acceleration ramp — and releasing
+     the stick settles within a couple of frames instead of gliding out
+     on the keyboard's longer ease. st._pad remembers the pad drove the
+     last step so the release frame still takes the short settle. */
+  let k;
+  if (direct){ k = 1; st._pad = true; }
+  else if (!mx && !mz && st._pad){
+    k = Math.min(1, 26 * dt);
+    if (Math.abs(st.vx) < 0.03 && Math.abs(st.vz) < 0.03) st._pad = false;
+  }
+  else { k = Math.min(1, ((mx || mz) ? 9 : 13) * dt); st._pad = false; }
   st.vx += (tvx - st.vx) * k;
   st.vz += (tvz - st.vz) * k;
   if (!mx && !mz && Math.abs(st.vx) < 0.01) st.vx = 0;
@@ -2418,7 +2483,7 @@ function galleryTick(dt){
     if (gKeys.right) mx += 1;
     if (gJoyVec.x || gJoyVec.y){ mx += gJoyVec.x; mz += gJoyVec.y; }
     if (gpVec.x || gpVec.y){ mx += gpVec.x; mz += gpVec.y; }
-    const st = walkStep(G.walk, mx, mz, G.yaw, dt, 4.6 * sprintMult());
+    const st = walkStep(G.walk, mx, mz, G.yaw, dt, 4.6 * sprintMult(), gpDriving);
     const px = G.pos.x, pz = G.pos.z;
     G.pos.x += st.dx; G.pos.z += st.dz;
     G.pos.x = Math.max(-(WALL_X - 0.7), Math.min(WALL_X - 0.7, G.pos.x));
@@ -2982,14 +3047,39 @@ function roomFramePref(room){
   return { style, oneFrame: !!p.oneFrame };
 }
 function setRoomFramePref(room, patch){
-  GG_ROOM_FRAME_PREFS[room] = Object.assign({}, roomFramePref(room), patch);
+  /* merge over the RAW stored pref, not the resolved one: resolving
+     first would bake the fallback style into the record, and the
+     bloom-override check below needs to know whether a style was
+     ever actually CHOSEN for this room */
+  GG_ROOM_FRAME_PREFS[room] = Object.assign({}, GG_ROOM_FRAME_PREFS[room] || {}, patch);
   saveState();
   if (GG && GG.built) buildGrandHangings();
 }
+function roomHasExplicitFrame(room){
+  const p = GG_ROOM_FRAME_PREFS[room];
+  return !!(p && (FRAME_STYLES[p.style] || p.style === "none"));
+}
 function hangFrameStyle(h){
   if (h.frame && h.frame !== "room") return h.frame;   // per-picture override: a style key, or "none"
+  if (h.rowFrame) return h.rowFrame;                   // a row flipped from the Options bar
   return roomFramePref((MUSEUM_WALLS[h.wall] || {}).room || "atrium").style;
 }
+/* a blooming (set-theme) piece hangs frameless by default — but ONLY
+   by default. An explicit frame choice beats the theme: a per-picture
+   pick (bench / Inspect), then a row pick (Options bar), then a room
+   pick actually chosen for the room (bench / Options bar — the
+   untouched fallback default does NOT count, or the theme could
+   never be frameless at all). Picking "No frame" at any of those
+   levels hands the piece back to the theme's frameless look. The
+   theme's wraps, strips and ceiling are untouched either way. */
+function bloomFrameless(h){
+  if (h.frame && h.frame !== "room") return h.frame === "none";
+  if (h.rowFrame) return h.rowFrame === "none";
+  const room = (MUSEUM_WALLS[h.wall] || {}).room || "atrium";
+  if (roomHasExplicitFrame(room)) return roomFramePref(room).style === "none";
+  return true;
+}
+function isBloom(h){ return isSeBloom(h) || isSpBloom(h) || isArBloom(h) || isDspBloom(h); }
 /* rows that share one frame: on one wall, at one height, pieces whose
    edges sit within a metre of the next piece count as a row. Only in
    rooms whose bench console has "One shared frame" on, and never for
@@ -2997,7 +3087,7 @@ function hangFrameStyle(h){
 function sharedRowGroups(){
   const groups = [], byIdx = new Map();
   const byWall = {};
-  HANGINGS.forEach((h, i) => { if (!isSeBloom(h) && !isSpBloom(h)) (byWall[h.wall] = byWall[h.wall] || []).push(i); });
+  HANGINGS.forEach((h, i) => { if (!isBloom(h)) (byWall[h.wall] = byWall[h.wall] || []).push(i); });
   Object.keys(byWall).forEach(wall => {
     const room = (MUSEUM_WALLS[wall] || {}).room || "atrium";
     if (!roomFramePref(room).oneFrame) return;
@@ -3021,6 +3111,11 @@ function sharedRowGroups(){
             t = Math.max(t, hh.y + s.h / 2); b = Math.min(b, hh.y - s.h / 2);
           });
           const g = { wall, idxs: run.slice(), uMid: ((l + rr) / 2) / len, yMid: (t + b) / 2, w: rr - l, hgt: t - b };
+          /* a row flipped from the Options bar carries its style on
+             every member (h.rowFrame); when they all agree, the row's
+             shared frame wears it instead of the room style */
+          const rf = HANGINGS[run[0]].rowFrame;
+          if (rf && run.every(i => HANGINGS[i].rowFrame === rf)) g.style = rf;
           groups.push(g);
           run.forEach(i => byIdx.set(i, g));
         }
@@ -3271,7 +3366,7 @@ function buildGrandWorld(){
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
   const camera = new THREE.PerspectiveCamera(58, 1.5, 0.1, 160);
   camera.rotation.order = "YXZ";
-  GG = { renderer, camera, scene: null, hangGroup: null, seGroup: null, spGroup: null, sharedGroup: null, pick: [], doorPick: [], wallPick: [], benchPick: [], built: false,
+  GG = { renderer, camera, scene: null, hangGroup: null, seGroup: null, spGroup: null, arGroup: null, dspGroup: null, sharedGroup: null, pick: [], doorPick: [], wallPick: [], benchPick: [], built: false,
          pos: new THREE.Vector3(0, GG_EYE, 3.9), yaw: 0, pitch: 0, raf: 0, running: false, walk: makeWalk(),
          lookCur: new THREE.Vector3(0, 1.95, -5), camAnim: null };
   attachGrandInput(renderer.domElement);
@@ -3334,8 +3429,10 @@ function returnSignTexture(){
    flowing together (seWallWrapTexture), so standing in a completed
    room feels like standing inside the art, not in front of it.
    Take any one of the four down and the room settles back to normal:
-   frames, plain ceiling, no strips. Other tiers get their own
-   treatments later — nothing else triggers this. */
+   frames, plain ceiling, no strips. The SP, AR and Diamond SP sets
+   have their own rooms in the same pattern (below). A blooming piece
+   hangs frameless unless the owner explicitly picks a frame for it —
+   see bloomFrameless. */
 const SE_SET = ["SE-1", "SE-2", "SE-3", "SE-4"];
 const SE_ART = {
   "SE-1": { deep: "#131e36", mid: "#2c4a7c", pale: "#9db9dd", glow: "#d9e7f8" },   // Kakashi — indigo
@@ -3350,6 +3447,10 @@ let ggSeRooms = [];          // rooms where the SE set currently stands complete
 let ggSeAnnounced = null;    // last room the bloom toast spoke for
 let ggSpRooms = [];          // rooms where the SP set currently stands complete
 let ggSpAnnounced = null;    // last room the SP blaze toast spoke for
+let ggArRooms = [];          // rooms where the AR set currently stands complete
+let ggArAnnounced = null;    // last room the AR scroll toast spoke for
+let ggDspRooms = [];         // rooms where the Diamond SP set currently stands complete
+let ggDspAnnounced = null;   // last room the DSP vault toast spoke for
 const seTexCache = {};
 function seRnd(seed){ let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 function seCompletedRooms(){
@@ -3563,7 +3664,13 @@ function placeSeStrip(m, h){
   const topY = h.y + s.h / 2;
   const stripH = Math.max(0.03, GG_H - 0.05 - topY);
   const t = wallTransform(h.wall, h.u, topY);
-  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), -0.045);
+  /* depth ladder off the wall (see buildSeRoomFx): SE wrap 0.013,
+     SP wrap 0.023, SE ribbons 0.034+, SP flames 0.058+, card faces
+     proud at 0.127. Each ribbon also steps 2.5 mm further out per
+     piece index, so two ribbons that overlap on the wall never share
+     a depth — that shared depth was the glancing-angle flicker. */
+  const stag = ((m.userData.stripFor || 0) % 4) * 0.0025;
+  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), -0.041 + stag);
   m.rotation.y = t.rotY;
   m.scale.set(1, stripH, 1);
 }
@@ -3585,9 +3692,11 @@ function buildSeRoomFx(){
     const tex = seCeilingTexture(room);
     const m = new THREE.Mesh(new THREE.PlaneGeometry((R.x2 - R.x1) - 0.24, (R.z2 - R.z1) - 0.24),
       new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03, roughness: 0.92,
-                                        emissiveMap: tex, emissive: 0x2c2c2c }));
+                                        emissiveMap: tex, emissive: 0x2c2c2c,
+                                        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
     m.rotation.x = Math.PI / 2;
     m.position.set((R.x1 + R.x2) / 2, GG_H - 0.055, (R.z1 + R.z2) / 2);
+    m.renderOrder = 1;
     GG.seGroup.add(m);
     /* …and the wrap climbs down EVERY wall of the room, side walls
        included: a full-height panel of the four-colour field on each
@@ -3602,10 +3711,12 @@ function buildSeRoomFx(){
       const segLen = (def.to - def.from) - 0.04;
       const wm = new THREE.Mesh(new THREE.PlaneGeometry(segLen, GG_H - 0.04),
         new THREE.MeshStandardMaterial({ map: wrapTex, roughness: 0.92,
-                                          emissiveMap: wrapTex, emissive: 0x2e2e2e }));
+                                          emissiveMap: wrapTex, emissive: 0x2e2e2e,
+                                          polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
       const t = wallTransform(wid, 0.5, GG_H / 2);
       wm.position.copy(t.pos).addScaledVector(wallNormal(wid), -0.062);
       wm.rotation.y = t.rotY;
+      wm.renderOrder = 1;
       GG.seGroup.add(wm);
     });
   });
@@ -3618,8 +3729,10 @@ function buildSeRoomFx(){
     tex.repeat.set(1, Math.max(0.4, Math.min(3, stripH / (s.pw * 2.4))));
     const geo = new THREE.PlaneGeometry(s.pw, 1);
     geo.translate(0, 0.5, 0);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x505050, roughness: 0.85 }));
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x505050, roughness: 0.85,
+                                        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: 1 }));
     m.userData.stripFor = idx;
+    m.renderOrder = 10 + idx;
     placeSeStrip(m, h);
     GG.seGroup.add(m);
   });
@@ -3836,7 +3949,13 @@ function placeSpStrip(m, h){
   const topY = h.y + s.h / 2;
   const stripH = Math.max(0.03, GG_H - 0.05 - topY);
   const t = wallTransform(h.wall, h.u, topY);
-  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), -0.04);
+  /* same depth ladder as the SE ribbons, one band further out: a
+     flame tongue is 25% wider than its card, so neighbouring tongues
+     overlap on the wall — the per-piece 2.5 mm step (plus the
+     material's polygonOffset) keeps overlapping tongues from ever
+     sitting at the same depth and z-fighting between the cards */
+  const stag = ((m.userData.spStripFor || 0) % 4) * 0.0025;
+  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), -0.017 + stag);
   m.rotation.y = t.rotY;
   m.scale.set(1, stripH, 1);
 }
@@ -3857,9 +3976,14 @@ function buildSpRoomFx(){
     const tex = spCeilingTexture(room);
     const m = new THREE.Mesh(new THREE.PlaneGeometry((R.x2 - R.x1) - 0.24, (R.z2 - R.z1) - 0.24),
       new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03, roughness: 0.92,
-                                        emissiveMap: tex, emissive: 0x2c2c2c }));
+                                        emissiveMap: tex, emissive: 0x2c2c2c,
+                                        polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
     m.rotation.x = Math.PI / 2;
-    m.position.set((R.x1 + R.x2) / 2, GG_H - 0.047, (R.z1 + R.z2) / 2);
+    /* 19 mm below the SE ceiling painting (GG_H - 0.055), not the old
+       8 mm — at the far end of a room that gap was thin enough for
+       the two vortex/ceiling fields to depth-fight at glancing angles */
+    m.position.set((R.x1 + R.x2) / 2, GG_H - 0.036, (R.z1 + R.z2) / 2);
+    m.renderOrder = 1;
     GG.spGroup.add(m);
     const wrapTex = spWallWrapTexture();
     Object.keys(MUSEUM_WALLS).forEach(wid => {
@@ -3868,10 +3992,15 @@ function buildSpRoomFx(){
       const segLen = (def.to - def.from) - 0.04;
       const wm = new THREE.Mesh(new THREE.PlaneGeometry(segLen, GG_H - 0.04),
         new THREE.MeshStandardMaterial({ map: wrapTex, roughness: 0.92,
-                                          emissiveMap: wrapTex, emissive: 0x2e2e2e }));
+                                          emissiveMap: wrapTex, emissive: 0x2e2e2e,
+                                          polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
       const t = wallTransform(wid, 0.5, GG_H / 2);
-      wm.position.copy(t.pos).addScaledVector(wallNormal(wid), -0.058);
+      /* 0.023 off the wall — a full 10 mm in front of the SE wrap
+         (0.013), not the old 4 mm: in a room wearing both themes the
+         two wrap fields were close enough to flicker at distance */
+      wm.position.copy(t.pos).addScaledVector(wallNormal(wid), -0.052);
       wm.rotation.y = t.rotY;
+      wm.renderOrder = 1;
       GG.spGroup.add(wm);
     });
   });
@@ -3882,8 +4011,10 @@ function buildSpRoomFx(){
     geo.translate(0, 0.5, 0);
     const tex = spStripTexture(h.ids[0]);
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03,
-                                        emissiveMap: tex, emissive: 0x505050, roughness: 0.85 }));
+                                        emissiveMap: tex, emissive: 0x505050, roughness: 0.85,
+                                        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: 1 }));
     m.userData.spStripFor = idx;
+    m.renderOrder = 10 + idx;
     placeSpStrip(m, h);
     GG.spGroup.add(m);
   });
@@ -3896,6 +4027,651 @@ function spAnnounce(){
   if (!GG || !GG.built || gZone !== "grand") return;
   if (now) toast("All eight SPs hang together — frames off, the room blazes with their art, walls and ceiling");
   else if (was) toast("The SP set is broken — the room settles back to normal");
+}
+
+/* ============ THE AR SCROLL — the AR set-completion room theme ============
+   The AR counterpart of the SE bloom and the SP blaze, grown out of
+   the AR cards' own art: the eight Art Rares are one ukiyo-e panorama
+   — ink-dark water, great colour currents sweeping sideways, foam
+   crests, gold leaf. Hang all eight together in one room (usually as
+   the single joined panorama piece, but singles count too) and the
+   room scrolls: the pieces go frameless, a current streamer in the
+   piece's own colours pours UP the wall from its top edge and keeps
+   flowing, every wall wraps in the ink-and-colour current field, and
+   the ceiling becomes one great wave wheeling around the skylight.
+   Built exactly like buildSeRoomFx / buildSpRoomFx, in its own group
+   with its own depth offsets (wrap 0.048, streamers 0.070+). */
+const AR_SET = ["AR-1", "AR-2", "AR-3", "AR-4", "AR-5", "AR-6", "AR-7", "AR-8"];
+const AR_ART = {
+  "AR-1": { accent: "#F76707", glow: "#FFE8CC" },   // Naruto — swirl orange
+  "AR-2": { accent: "#9775FA", glow: "#E5DBFF" },   // Orochimaru — pale violet
+  "AR-3": { accent: "#F783AC", glow: "#FFDEEB" },   // Sakura — cherry pink
+  "AR-4": { accent: "#E03131", glow: "#FFC9C9" },   // Sasori — puppet crimson
+  "AR-5": { accent: "#4DABF7", glow: "#D0EBFF" },   // Deidara — sky-clay blue
+  "AR-6": { accent: "#E8B34B", glow: "#F7E8C3" },   // Gaara — sand gold
+  "AR-7": { accent: "#AEB6BF", glow: "#F1F3F5" },   // Sai — ink grey
+  "AR-8": { accent: "#5C7CFA", glow: "#DBE4FF" }    // Sasuke — indigo lightning
+};
+const AR_INK = "#0d1526", AR_INK2 = "#16233f";
+const arTexCache = {};
+function arCompletedRooms(){
+  const found = {};
+  HANGINGS.forEach(h => {
+    const room = (MUSEUM_WALLS[h.wall] || {}).room;
+    if (!room) return;
+    h.ids.forEach(id => { if (AR_ART[id]) (found[room] = found[room] || new Set()).add(id); });
+  });
+  return Object.keys(GG_ROOMS).filter(r => found[r] && AR_SET.every(id => found[r].has(id)));
+}
+function isArBloom(h){
+  return h.ids.some(id => !!AR_ART[id]) &&
+    ggArRooms.indexOf((MUSEUM_WALLS[h.wall] || {}).room) >= 0;
+}
+/* flowing current bands across a canvas: wavy horizontal ribbons in
+   the given colours with white foam crests riding them — the shared
+   drawing hand of the whole AR theme */
+function drawArCurrents(x, w, h, cols, rnd, n, baseA){
+  for (let k = 0; k < n; k++){
+    const c = cols[k % cols.length];
+    const y0 = (k + 0.5) * (h / n) + (rnd() - 0.5) * 14, amp = 7 + rnd() * 15, per = 150 + rnd() * 190, ph = rnd() * 6.28;
+    x.strokeStyle = c; x.globalAlpha = baseA + rnd() * 0.22; x.lineWidth = 9 + rnd() * 17; x.lineCap = "round";
+    x.beginPath();
+    for (let vx = -20; vx <= w + 20; vx += 20){
+      const vy = y0 + Math.sin(vx / per * Math.PI * 2 + ph) * amp;
+      vx === -20 ? x.moveTo(vx, vy) : x.lineTo(vx, vy);
+    }
+    x.stroke();
+    /* foam crest: a broken white line just above the band's spine */
+    x.strokeStyle = "#ffffff"; x.globalAlpha = 0.16 + rnd() * 0.2; x.lineWidth = 2.4;
+    x.beginPath();
+    for (let vx = -20; vx <= w + 20; vx += 26){
+      const vy = y0 - 12 + Math.sin(vx / per * Math.PI * 2 + ph) * amp;
+      vx === -20 ? x.moveTo(vx, vy) : x.lineTo(vx, vy);
+    }
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+}
+function arWallWrapTexture(){
+  const key = "arwallwrap";
+  if (arTexCache[key]) return arTexCache[key];
+  const tex = canvasTex(1024, 512, (x, w, h) => {
+    const rnd = seRnd(31415);
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, AR_INK2); g.addColorStop(0.55, AR_INK); g.addColorStop(1, "#070d1a");
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const cols = AR_SET.map(id => AR_ART[id].accent);
+    drawArCurrents(x, w, h, cols, rnd, 16, 0.34);
+    /* gold leaf flecks, the way the scroll art is flecked */
+    x.fillStyle = "#e8c96a";
+    for (let i = 0; i < 130; i++){
+      x.globalAlpha = 0.1 + rnd() * 0.3;
+      x.save(); x.translate(rnd() * w, rnd() * h); x.rotate(rnd() * 3.14);
+      x.fillRect(-3.4, -3.4, 6.8, 6.8); x.restore();
+    }
+    x.globalAlpha = 1;
+  });
+  arTexCache[key] = tex;
+  return tex;
+}
+/* one piece's current streamer: the panorama's flow continuing up the
+   wall — currents in the piece's own colours (all eight for the joined
+   panorama) over deep ink, foam riding, gold flecks */
+function arStripTexture(ids){
+  const key = "arstrip-" + ids.join("+");
+  if (arTexCache[key]) return arTexCache[key];
+  const tex = canvasTex(512, 512, (x, w, h) => {
+    const rnd = seRnd(ids.join("").length * 4243 + ids[0].charCodeAt(3) * 331 + 7);
+    const g = x.createLinearGradient(0, h, 0, 0);
+    g.addColorStop(0, AR_INK2); g.addColorStop(1, AR_INK);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const cols = ids.map(id => (AR_ART[id] || {}).accent || "#4DABF7");
+    drawArCurrents(x, w, h, cols, rnd, Math.max(5, ids.length + 2), 0.5);
+    x.fillStyle = "#e8c96a";
+    for (let i = 0; i < 44; i++){
+      x.globalAlpha = 0.12 + rnd() * 0.3;
+      x.save(); x.translate(rnd() * w, rnd() * h); x.rotate(rnd() * 3.14);
+      x.fillRect(-3, -3, 6, 6); x.restore();
+    }
+    x.globalAlpha = 1;
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  arTexCache[key] = tex;
+  return tex;
+}
+/* the ceiling: one great wave — eight currents, one per AR, sweeping
+   in a pinwheel around the skylight over ink, foam cresting, the
+   skylight cut clean out and gilded at the rim */
+function arCeilingTexture(room){
+  const key = "arceil-" + room;
+  if (arTexCache[key]) return arTexCache[key];
+  const R = GG_ROOMS[room], rw = R.x2 - R.x1, rd = R.z2 - R.z1;
+  const cw = 1024, ch = Math.max(256, Math.round(1024 * rd / rw));
+  const sky = GG_SKY[room] || [0, 0, 4, 3];
+  const px = wx => ((wx - (R.x1 + R.x2) / 2) / rw + 0.5) * cw;
+  const py = wz => (0.5 - (wz - (R.z1 + R.z2) / 2) / rd) * ch;
+  const winX = px(sky[0]), winY = py(sky[1]);
+  const winW = (sky[2] + 0.4) / rw * cw, winH = (sky[3] + 0.4) / rd * ch;
+  const tex = canvasTex(cw, ch, (x, w, h) => {
+    const rnd = seRnd(room.length * 2711 + room.charCodeAt(0) * 449);
+    x.fillStyle = AR_INK; x.fillRect(0, 0, w, h);
+    const cxm = w / 2, cym = h / 2, maxR = Math.hypot(w, h) / 2;
+    const rg = x.createRadialGradient(cxm, cym, 20, cxm, cym, maxR);
+    rg.addColorStop(0, AR_INK2); rg.addColorStop(1, "#060a14");
+    x.fillStyle = rg; x.fillRect(0, 0, w, h);
+    /* the eight currents of the great wave */
+    AR_SET.forEach((id, i) => {
+      const A = AR_ART[id], a0 = i * Math.PI / 4;
+      [[52, A.accent, 0.4], [24, A.glow, 0.5], [7, "#ffffff", 0.4]].forEach(([lw, col, al]) => {
+        x.strokeStyle = col; x.globalAlpha = al; x.lineWidth = lw; x.lineCap = "round";
+        x.beginPath();
+        for (let s2 = 0; s2 <= 72; s2++){
+          const t = s2 / 72, ang = a0 + t * 2.1, r = 26 + t * (maxR - 26);
+          const vx = cxm + Math.cos(ang) * r, vy = cym + Math.sin(ang) * r;
+          s2 === 0 ? x.moveTo(vx, vy) : x.lineTo(vx, vy);
+        }
+        x.stroke();
+      });
+      x.globalAlpha = 1;
+    });
+    for (let i = 0; i < 110; i++){
+      x.fillStyle = "#e8c96a"; x.globalAlpha = 0.1 + rnd() * 0.28;
+      x.save(); x.translate(rnd() * w, rnd() * h); x.rotate(rnd() * 3.14);
+      x.fillRect(-3, -3, 6, 6); x.restore();
+    }
+    x.globalAlpha = 1;
+    x.save();
+    x.globalCompositeOperation = "destination-out";
+    x.beginPath(); x.rect(winX - winW / 2, winY - winH / 2, winW, winH); x.fill();
+    x.restore();
+    x.strokeStyle = SE_GOLD; x.lineWidth = 9; x.globalAlpha = 0.95;
+    x.strokeRect(winX - winW / 2, winY - winH / 2, winW, winH);
+    x.globalAlpha = 1;
+  });
+  arTexCache[key] = tex;
+  return tex;
+}
+function placeArStrip(m, h){
+  const s = hangSize(h);
+  const topY = h.y + s.h / 2;
+  const stripH = Math.max(0.03, GG_H - 0.05 - topY);
+  const t = wallTransform(h.wall, h.u, topY);
+  const stag = ((m.userData.arStripFor || 0) % 4) * 0.0025;
+  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), -0.005 + stag);
+  m.rotation.y = t.rotY;
+  m.scale.set(1, stripH, 1);
+}
+function layoutArStrip(idx){
+  if (!GG || !GG.arGroup) return;
+  const h = HANGINGS[idx];
+  if (!h) return;
+  const m = GG.arGroup.children.find(c => c.userData.arStripFor === idx);
+  if (m) placeArStrip(m, h);
+}
+function buildArRoomFx(){
+  if (!GG || !GG.arGroup) return;
+  [...GG.arGroup.children].forEach(c => { GG.arGroup.remove(c); disposeScene(c); });
+  ggArRooms.forEach(room => {
+    const R = GG_ROOMS[room];
+    if (!R) return;
+    const tex = arCeilingTexture(room);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry((R.x2 - R.x1) - 0.24, (R.z2 - R.z1) - 0.24),
+      new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03, roughness: 0.92,
+                                        emissiveMap: tex, emissive: 0x2c2c2c,
+                                        polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 2 }));
+    m.rotation.x = Math.PI / 2;
+    m.position.set((R.x1 + R.x2) / 2, GG_H - 0.072, (R.z1 + R.z2) / 2);
+    m.renderOrder = 1;
+    GG.arGroup.add(m);
+    const wrapTex = arWallWrapTexture();
+    Object.keys(MUSEUM_WALLS).forEach(wid => {
+      const def = MUSEUM_WALLS[wid];
+      if (def.room !== room) return;
+      const segLen = (def.to - def.from) - 0.04;
+      const wm = new THREE.Mesh(new THREE.PlaneGeometry(segLen, GG_H - 0.04),
+        new THREE.MeshStandardMaterial({ map: wrapTex, roughness: 0.92,
+                                          emissiveMap: wrapTex, emissive: 0x2e2e2e,
+                                          polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 2 }));
+      const t = wallTransform(wid, 0.5, GG_H / 2);
+      wm.position.copy(t.pos).addScaledVector(wallNormal(wid), -0.027);
+      wm.rotation.y = t.rotY;
+      wm.renderOrder = 1;
+      GG.arGroup.add(wm);
+    });
+  });
+  HANGINGS.forEach((h, idx) => {
+    if (!isArBloom(h)) return;
+    const s = hangSize(h);
+    const tex = arStripTexture(h.ids).clone();
+    tex.needsUpdate = true;
+    const stripH = Math.max(0.05, GG_H - 0.05 - (h.y + s.h / 2));
+    tex.repeat.set(Math.max(1, Math.round(s.w / 1.5)), Math.max(0.4, Math.min(3, stripH / 2.4)));
+    const geo = new THREE.PlaneGeometry(s.w, 1);
+    geo.translate(0, 0.5, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x505050, roughness: 0.85,
+                                        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: 1 }));
+    m.userData.arStripFor = idx;
+    m.renderOrder = 12 + idx;
+    placeArStrip(m, h);
+    GG.arGroup.add(m);
+  });
+}
+function arAnnounce(){
+  const now = ggArRooms.length ? ggArRooms[0] : null;
+  if (now === ggArAnnounced) return;
+  const was = ggArAnnounced;
+  ggArAnnounced = now;
+  if (!GG || !GG.built || gZone !== "grand") return;
+  if (now) toast("All eight ARs hang together — frames off, the room becomes their scroll: ink, currents and gold leaf");
+  else if (was) toast("The AR set is broken — the room settles back to normal");
+}
+
+/* ============ THE DIAMOND SP VAULT — the Diamond SP set-completion room theme ============
+   His Dec 17 design, kept: a GOLD room. Hang all eight Diamond SPs
+   together in one room and the room turns to gold — every wall wraps
+   in brushed gold with a diamond lattice, the eight characters' own
+   colours set into it as gems (the same accents their SP art wears),
+   a gold ray fan with the card's colour at its heart climbs from
+   each piece, and the ceiling becomes a gold medallion wheeling
+   around the skylight. Built like the other three themes, in its
+   own group with its own depth offsets (wrap 0.054, rays 0.082+). */
+const DSP_SET = ["DSP-1", "DSP-2", "DSP-3", "DSP-4", "DSP-5", "DSP-6", "DSP-7", "DSP-8"];
+const DSP_ART = {
+  "DSP-1": { accent: "#3E8FE0", glow: "#BFE0FF" },   // Naruto — Rasengan blue
+  "DSP-2": { accent: "#2FBF9B", glow: "#C2F5E4" },   // Kabuto — Mystical Palm teal
+  "DSP-3": { accent: "#B04FE0", glow: "#EFD2FF" },   // Orochimaru — violet
+  "DSP-4": { accent: "#E2483D", glow: "#FFD2CC" },   // Jiraiya — toad-flame red
+  "DSP-5": { accent: "#7BC950", glow: "#E4F7C8" },   // Tsunade — pale green
+  "DSP-6": { accent: "#1FA36B", glow: "#C4F2DC" },   // Might Guy — deep green
+  "DSP-7": { accent: "#2E7CD6", glow: "#CFE8FF" },   // Kakashi — Water Dragon blue
+  "DSP-8": { accent: "#D92B2B", glow: "#FFC9C9" }    // Itachi — Tsukuyomi crimson
+};
+const DSP_GOLD = { deep: "#33230a", mid: "#8a6420", bright: "#d9a441", pale: "#f3d98b", core: "#fff3d6" };
+const dspTexCache = {};
+function dspCompletedRooms(){
+  const found = {};
+  HANGINGS.forEach(h => {
+    const room = (MUSEUM_WALLS[h.wall] || {}).room;
+    if (!room) return;
+    h.ids.forEach(id => { if (DSP_ART[id]) (found[room] = found[room] || new Set()).add(id); });
+  });
+  return Object.keys(GG_ROOMS).filter(r => found[r] && DSP_SET.every(id => found[r].has(id)));
+}
+function isDspBloom(h){
+  return h.ids.length === 1 && !!DSP_ART[h.ids[0]] &&
+    ggDspRooms.indexOf((MUSEUM_WALLS[h.wall] || {}).room) >= 0;
+}
+/* a faceted diamond gem in a character's colour — the vault's jewel */
+function drawDspGem(x, cx, cy, r, accent, glow, alpha){
+  x.save(); x.globalAlpha = alpha;
+  x.translate(cx, cy); x.rotate(Math.PI / 4);
+  x.fillStyle = accent; x.fillRect(-r, -r, r * 2, r * 2);
+  x.fillStyle = glow; x.globalAlpha = alpha * 0.85;
+  x.beginPath(); x.moveTo(-r, -r); x.lineTo(r, -r); x.lineTo(0, 0); x.closePath(); x.fill();
+  x.fillStyle = "#ffffff"; x.globalAlpha = alpha * 0.5;
+  x.beginPath(); x.moveTo(-r, -r); x.lineTo(0, -r); x.lineTo(0, 0); x.closePath(); x.fill();
+  x.restore();
+  x.save(); x.globalAlpha = alpha;
+  x.strokeStyle = DSP_GOLD.core; x.lineWidth = 2.4;
+  x.translate(cx, cy); x.rotate(Math.PI / 4); x.strokeRect(-r, -r, r * 2, r * 2);
+  x.restore();
+}
+/* the gold field every DSP surface shares: brushed gold gradient, a
+   faint diamond lattice, sparkle flecks */
+function dspGoldBase(x, w, h, rnd){
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#6d4c14"); g.addColorStop(0.42, DSP_GOLD.mid); g.addColorStop(0.75, "#5e430f"); g.addColorStop(1, DSP_GOLD.deep);
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const rg = x.createRadialGradient(w / 2, h * 0.4, 30, w / 2, h * 0.4, w * 0.66);
+  rg.addColorStop(0, "rgba(243,217,139,.30)"); rg.addColorStop(1, "rgba(243,217,139,0)");
+  x.fillStyle = rg; x.fillRect(0, 0, w, h);
+  x.save();
+  x.strokeStyle = "rgba(243,217,139,.16)"; x.lineWidth = 2;
+  const step = 64;
+  for (let dx = -h; dx < w + h; dx += step){
+    x.beginPath(); x.moveTo(dx, 0); x.lineTo(dx + h, h); x.stroke();
+    x.beginPath(); x.moveTo(dx + h, 0); x.lineTo(dx, h); x.stroke();
+  }
+  x.restore();
+  x.fillStyle = DSP_GOLD.core;
+  for (let i = 0; i < 90; i++){
+    x.globalAlpha = 0.1 + rnd() * 0.32;
+    x.beginPath(); x.arc(rnd() * w, rnd() * h, 0.9 + rnd() * 1.9, 0, Math.PI * 2); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+function dspWallWrapTexture(){
+  const key = "dspwallwrap";
+  if (dspTexCache[key]) return dspTexCache[key];
+  const tex = canvasTex(1024, 512, (x, w, h) => {
+    const rnd = seRnd(777001);
+    dspGoldBase(x, w, h, rnd);
+    /* the eight gems in a row across the gold — one per character,
+       their own colours set into the vault wall */
+    DSP_SET.forEach((id, i) => {
+      const A = DSP_ART[id], gx = (i + 0.5) * (w / 8), gy = h * 0.52;
+      const rg = x.createRadialGradient(gx, gy, 4, gx, gy, 74);
+      rg.addColorStop(0, A.glow + "55"); rg.addColorStop(1, A.glow + "00");
+      x.fillStyle = rg; x.fillRect(gx - 74, gy - 74, 148, 148);
+      drawDspGem(x, gx, gy, 21, A.accent, A.glow, 0.95);
+    });
+    /* gold rays rising from the gem line */
+    x.save(); x.globalAlpha = 0.13; x.fillStyle = DSP_GOLD.pale;
+    for (let i = 0; i < 12; i++){
+      const bx = (i + 0.5) * (w / 12);
+      x.beginPath(); x.moveTo(bx - 13, h); x.lineTo(bx, h * 0.1); x.lineTo(bx + 13, h); x.closePath(); x.fill();
+    }
+    x.restore();
+  });
+  dspTexCache[key] = tex;
+  return tex;
+}
+/* one card's ray fan: gold rays climbing the wall from the card's top
+   edge, the card's own colour set as a gem in the fan's heart */
+function dspStripTexture(id){
+  if (dspTexCache[id]) return dspTexCache[id];
+  const A = DSP_ART[id] || { accent: DSP_GOLD.bright, glow: DSP_GOLD.core };
+  const rnd = seRnd(id.charCodeAt(4) * 6151 + 99);
+  const tex = canvasTex(256, 1024, (x, w, h) => {
+    /* the fan: alternating gold rays from a point at the base */
+    const bx = w / 2, by = h + 30;
+    for (let i = 0; i < 9; i++){
+      const a = -0.62 + i * 0.155, L = h * 1.06, spread = 15 + (i % 2) * 7;
+      x.fillStyle = i % 2 ? DSP_GOLD.bright : DSP_GOLD.pale;
+      x.globalAlpha = i % 2 ? 0.82 : 0.95;
+      x.beginPath();
+      x.moveTo(bx + Math.sin(a) * L - Math.cos(a) * spread, by - Math.cos(a) * L - Math.sin(a) * spread * 0);
+      x.lineTo(bx, by);
+      x.lineTo(bx + Math.sin(a) * L + Math.cos(a) * spread, by - Math.cos(a) * L);
+      x.closePath(); x.fill();
+    }
+    x.globalAlpha = 1;
+    /* a soft colour bloom behind the gem, then the gem itself */
+    const rg = x.createRadialGradient(bx, h * 0.82, 6, bx, h * 0.82, 120);
+    rg.addColorStop(0, A.glow + "66"); rg.addColorStop(1, A.glow + "00");
+    x.fillStyle = rg; x.fillRect(0, 0, w, h);
+    drawDspGem(x, bx, h * 0.82, 34, A.accent, A.glow, 1);
+    drawDspGem(x, bx - 58, h * 0.9, 13, DSP_GOLD.bright, DSP_GOLD.core, 0.9);
+    drawDspGem(x, bx + 58, h * 0.9, 13, DSP_GOLD.bright, DSP_GOLD.core, 0.9);
+    /* sparkles up the fan */
+    x.fillStyle = DSP_GOLD.core;
+    for (let i = 0; i < 30; i++){
+      x.globalAlpha = 0.25 + rnd() * 0.55;
+      x.beginPath(); x.arc(w * 0.16 + rnd() * w * 0.68, rnd() * h * 0.72, 1 + rnd() * 2.2, 0, Math.PI * 2); x.fill();
+    }
+    x.globalAlpha = 1;
+  });
+  dspTexCache[id] = tex;
+  return tex;
+}
+/* the ceiling medallion: gold rings and lattice wheeling around the
+   skylight, the eight gems set on the inner ring, skylight cut out */
+function dspCeilingTexture(room){
+  const key = "dspceil-" + room;
+  if (dspTexCache[key]) return dspTexCache[key];
+  const R = GG_ROOMS[room], rw = R.x2 - R.x1, rd = R.z2 - R.z1;
+  const cw = 1024, ch = Math.max(256, Math.round(1024 * rd / rw));
+  const sky = GG_SKY[room] || [0, 0, 4, 3];
+  const px = wx => ((wx - (R.x1 + R.x2) / 2) / rw + 0.5) * cw;
+  const py = wz => (0.5 - (wz - (R.z1 + R.z2) / 2) / rd) * ch;
+  const winX = px(sky[0]), winY = py(sky[1]);
+  const winW = (sky[2] + 0.4) / rw * cw, winH = (sky[3] + 0.4) / rd * ch;
+  const tex = canvasTex(cw, ch, (x, w, h) => {
+    const rnd = seRnd(room.length * 9029 + room.charCodeAt(0) * 733);
+    dspGoldBase(x, w, h, rnd);
+    const cxm = w / 2, cym = h / 2, maxR = Math.hypot(w, h) / 2;
+    /* wheeling gold arcs */
+    for (let ring = 0; ring < 3; ring++){
+      const rr = maxR * (0.36 + ring * 0.24);
+      x.strokeStyle = ring % 2 ? DSP_GOLD.bright : DSP_GOLD.pale;
+      x.globalAlpha = 0.34; x.lineWidth = 20 - ring * 4; x.lineCap = "round";
+      for (let a = 0; a < 6; a++){
+        x.beginPath(); x.arc(cxm, cym, rr, a * Math.PI / 3 + ring * 0.5, a * Math.PI / 3 + 0.9 + ring * 0.5); x.stroke();
+      }
+    }
+    x.globalAlpha = 1;
+    /* the medallion rings around the skylight, gems on the inner one */
+    const rr0 = Math.max(winW, winH) / 2;
+    [rr0 + 58, rr0 + 34].forEach((r, j) => {
+      x.strokeStyle = j ? DSP_GOLD.mid : DSP_GOLD.bright; x.lineWidth = j ? 7 : 11; x.globalAlpha = 0.92;
+      x.beginPath(); x.arc(cxm, cym, r, 0, Math.PI * 2); x.stroke();
+    });
+    x.globalAlpha = 1;
+    DSP_SET.forEach((id, i) => {
+      const A = DSP_ART[id], a = i * Math.PI / 4 + 0.39;
+      drawDspGem(x, cxm + Math.cos(a) * (rr0 + 46), cym + Math.sin(a) * (rr0 + 46), 17, A.accent, A.glow, 0.95);
+    });
+    x.save();
+    x.globalCompositeOperation = "destination-out";
+    x.beginPath(); x.rect(winX - winW / 2, winY - winH / 2, winW, winH); x.fill();
+    x.restore();
+    x.strokeStyle = DSP_GOLD.bright; x.lineWidth = 9; x.globalAlpha = 0.95;
+    x.strokeRect(winX - winW / 2, winY - winH / 2, winW, winH);
+    x.globalAlpha = 1;
+  });
+  dspTexCache[key] = tex;
+  return tex;
+}
+function placeDspStrip(m, h){
+  const s = hangSize(h);
+  const topY = h.y + s.h / 2;
+  const stripH = Math.max(0.03, GG_H - 0.05 - topY);
+  const t = wallTransform(h.wall, h.u, topY);
+  const stag = ((m.userData.dspStripFor || 0) % 4) * 0.0025;
+  m.position.copy(t.pos).addScaledVector(wallNormal(h.wall), 0.007 + stag);
+  m.rotation.y = t.rotY;
+  m.scale.set(1, stripH, 1);
+}
+function layoutDspStrip(idx){
+  if (!GG || !GG.dspGroup) return;
+  const h = HANGINGS[idx];
+  if (!h) return;
+  const m = GG.dspGroup.children.find(c => c.userData.dspStripFor === idx);
+  if (m) placeDspStrip(m, h);
+}
+function buildDspRoomFx(){
+  if (!GG || !GG.dspGroup) return;
+  [...GG.dspGroup.children].forEach(c => { GG.dspGroup.remove(c); disposeScene(c); });
+  ggDspRooms.forEach(room => {
+    const R = GG_ROOMS[room];
+    if (!R) return;
+    const tex = dspCeilingTexture(room);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry((R.x2 - R.x1) - 0.24, (R.z2 - R.z1) - 0.24),
+      new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03, roughness: 0.92,
+                                        emissiveMap: tex, emissive: 0x2c2c2c,
+                                        polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 2 }));
+    m.rotation.x = Math.PI / 2;
+    m.position.set((R.x1 + R.x2) / 2, GG_H - 0.09, (R.z1 + R.z2) / 2);
+    m.renderOrder = 1;
+    GG.dspGroup.add(m);
+    const wrapTex = dspWallWrapTexture();
+    Object.keys(MUSEUM_WALLS).forEach(wid => {
+      const def = MUSEUM_WALLS[wid];
+      if (def.room !== room) return;
+      const segLen = (def.to - def.from) - 0.04;
+      const wm = new THREE.Mesh(new THREE.PlaneGeometry(segLen, GG_H - 0.04),
+        new THREE.MeshStandardMaterial({ map: wrapTex, roughness: 0.92,
+                                          emissiveMap: wrapTex, emissive: 0x2e2e2e,
+                                          polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 2 }));
+      const t = wallTransform(wid, 0.5, GG_H / 2);
+      wm.position.copy(t.pos).addScaledVector(wallNormal(wid), -0.021);
+      wm.rotation.y = t.rotY;
+      wm.renderOrder = 1;
+      GG.dspGroup.add(wm);
+    });
+  });
+  HANGINGS.forEach((h, idx) => {
+    if (!isDspBloom(h)) return;
+    const s = hangSize(h);
+    const geo = new THREE.PlaneGeometry(s.pw * 1.3, 1);
+    geo.translate(0, 0.5, 0);
+    const tex = dspStripTexture(h.ids[0]);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.03,
+                                        emissiveMap: tex, emissive: 0x505050, roughness: 0.85,
+                                        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: 1 }));
+    m.userData.dspStripFor = idx;
+    m.renderOrder = 14 + idx;
+    placeDspStrip(m, h);
+    GG.dspGroup.add(m);
+  });
+}
+function dspAnnounce(){
+  const now = ggDspRooms.length ? ggDspRooms[0] : null;
+  if (now === ggDspAnnounced) return;
+  const was = ggDspAnnounced;
+  ggDspAnnounced = now;
+  if (!GG || !GG.built || gZone !== "grand") return;
+  if (now) toast("All eight Diamond SPs hang together — frames off, the room turns to gold, their colours set as gems in it");
+  else if (was) toast("The Diamond SP set is broken — the room settles back to normal");
+}
+
+/* ============ CORRIDOR DECOR — painted era posters ============
+   The museum's blank non-hangable wall — the corridors — carries
+   original canvas-painted posters evoking the series' eras. Painted
+   here in code like every other texture in the museum (silhouettes,
+   gradients, motifs — never screenshots or lifted stills), in one
+   consistent gallery-poster style with a small era caption baked
+   into the bottom band. Decoration only: they are not collection
+   pieces, carry no card data, and live exclusively on corridor
+   walls, which the hang system can never use — so a poster can
+   never overlap or fight a hanging, and hanging a piece can never
+   cover one. Six shared textures, reused across eight spots. */
+const decorTexCache = {};
+function decorTexture(kind){
+  if (decorTexCache[kind]) return decorTexCache[kind];
+  const SIL = "#131722", SIL2 = "#1d2436";
+  const tex = canvasTex(512, 640, (x, w, h) => {
+    const rnd = seRnd(kind.length * 1013 + kind.charCodeAt(0) * 77);
+    const sky = (stops) => { const g = x.createLinearGradient(0, 0, 0, h); stops.forEach(([p, c]) => g.addColorStop(p, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    const figure = (fx, fy, s, col) => {   // a simple cloaked silhouette: head + shoulders + robe
+      x.fillStyle = col;
+      x.beginPath(); x.arc(fx, fy - 34 * s, 11 * s, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.moveTo(fx - 7 * s, fy - 26 * s); x.lineTo(fx + 7 * s, fy - 26 * s);
+      x.lineTo(fx + 17 * s, fy + 42 * s); x.lineTo(fx - 17 * s, fy + 42 * s); x.closePath(); x.fill();
+    };
+    const caption = (title, sub) => {
+      x.fillStyle = "rgba(10,9,14,.92)"; x.fillRect(0, h - 86, w, 86);
+      x.fillStyle = "#c9a24a"; x.fillRect(0, h - 86, w, 3);
+      x.fillStyle = "#f3ead2"; x.textAlign = "center";
+      x.font = "700 37px 'Barlow Condensed', sans-serif";
+      x.fillText(title, w / 2, h - 44);
+      x.fillStyle = "rgba(243,234,210,.66)";
+      x.font = "600 19px 'IBM Plex Mono', monospace";
+      x.fillText(sub, w / 2, h - 16);
+      x.textAlign = "left";
+    };
+    if (kind === "waves"){
+      sky([[0, "#d7dee2"], [0.55, "#9db2ba"], [1, "#5f7a85"]]);
+      x.fillStyle = "rgba(255,255,255,.35)";
+      for (let i = 0; i < 7; i++) x.fillRect(0, 60 + i * 52 + rnd() * 20, w, 15 + rnd() * 12);   // mist bands
+      x.fillStyle = SIL2; x.beginPath(); x.moveTo(0, 300); x.lineTo(150, 238); x.lineTo(330, 282); x.lineTo(512, 226); x.lineTo(512, 340); x.lineTo(0, 340); x.closePath(); x.fill();   // far shore
+      /* the great bridge, still unfinished: deck, posts, crane arm */
+      x.fillStyle = SIL;
+      x.fillRect(0, 356, w, 17);
+      for (let i = 0; i < 6; i++) x.fillRect(26 + i * 88, 373, 13, 96);
+      x.fillRect(392, 218, 15, 138); x.fillRect(392, 218, 118, 11); x.fillRect(486, 229, 5, 42);
+      figure(150, 330, 1.15, SIL); figure(196, 334, 0.92, SIL);
+      x.save(); x.translate(118, 268); x.rotate(0.5); x.fillRect(-6, -64, 12, 128); x.restore();   // the great blade, planted
+      x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = 3; x.lineCap = "round";
+      for (let i = 0; i < 12; i++){ const wy = 492 + rnd() * 52; x.beginPath(); x.moveTo(rnd() * w * 0.6, wy); x.lineTo(rnd() * w * 0.6 + 60 + rnd() * 90, wy); x.stroke(); }
+      caption("LAND OF WAVES", "ZABUZA · HAKU · THE BRIDGE");
+    } else if (kind === "chunin"){
+      sky([[0, "#0e2417"], [0.6, "#1d4630"], [1, "#0a1a10"]]);
+      x.fillStyle = "#08130c";
+      [[40, 150], [150, 96], [268, 128], [386, 88], [478, 140]].forEach(([tx, tw]) => { x.beginPath(); x.moveTo(tx - tw / 2, 560); x.lineTo(tx - tw / 5, 120); x.lineTo(tx + tw / 5, 120); x.lineTo(tx + tw / 2, 560); x.closePath(); x.fill(); });
+      x.fillStyle = "rgba(46,110,66,.55)";
+      for (let i = 0; i < 26; i++){ x.beginPath(); x.arc(rnd() * w, rnd() * 190, 22 + rnd() * 40, 0, Math.PI * 2); x.fill(); }
+      /* the leaf emblem, pale in the canopy gloom */
+      x.strokeStyle = "rgba(214,240,214,.85)"; x.lineWidth = 9; x.lineCap = "round";
+      x.beginPath();
+      for (let a = 0; a <= Math.PI * 4.6; a += 0.3){
+        const rr = 8 + a * 9.5, ex = w / 2 + Math.cos(a + 2.2) * rr, ey = 268 + Math.sin(a + 2.2) * rr * 0.94;
+        a === 0 ? x.moveTo(ex, ey) : x.lineTo(ex, ey);
+      }
+      x.stroke();
+      x.beginPath(); x.moveTo(w / 2 + 62, 330); x.quadraticCurveTo(w / 2 + 96, 372, w / 2 + 128, 366); x.stroke();
+      x.strokeStyle = SIL; x.lineWidth = 13;
+      x.beginPath(); x.moveTo(30, 452); x.quadraticCurveTo(w / 2, 420, w - 30, 458); x.stroke();   // the branch
+      figure(150, 408, 0.8, SIL); figure(258, 398, 0.8, SIL); figure(366, 410, 0.8, SIL);
+      caption("CHUNIN EXAMS", "THE FOREST OF DEATH");
+    } else if (kind === "retrieval"){
+      sky([[0, "#241f4e"], [0.52, "#8a4a7d"], [0.78, "#f4845f"], [1, "#f7b267"]]);
+      x.fillStyle = "#ffd9a0"; x.beginPath(); x.arc(w / 2, 428, 64, 0, Math.PI * 2); x.fill();   // low sun
+      x.fillStyle = "#2a1e3f";
+      x.beginPath(); x.moveTo(0, 430); x.quadraticCurveTo(w * 0.4, 392, w, 448); x.lineTo(w, 560); x.lineTo(0, 560); x.closePath(); x.fill();
+      x.fillStyle = "#191029";
+      [[0, 330, 90], [70, 296, 120], [420, 306, 110], [486, 344, 80]].forEach(([tx, ty, ts]) => { x.beginPath(); x.moveTo(tx, 470); x.lineTo(tx + ts * 0.4, ty); x.lineTo(tx + ts, 470); x.closePath(); x.fill(); });
+      /* five small figures running the ridge at dawn */
+      const run = (fx, fy, s) => {
+        x.strokeStyle = "#120b24"; x.lineWidth = 8 * s; x.lineCap = "round";
+        x.beginPath(); x.arc(fx, fy - 26 * s, 7.5 * s, 0, Math.PI * 2); x.stroke();
+        x.beginPath(); x.moveTo(fx, fy - 18 * s); x.lineTo(fx + 9 * s, fy + 2 * s);
+        x.moveTo(fx + 9 * s, fy + 2 * s); x.lineTo(fx + 22 * s, fy + 8 * s);
+        x.moveTo(fx + 9 * s, fy + 2 * s); x.lineTo(fx - 2 * s, fy + 16 * s); x.stroke();
+      };
+      run(96, 424, 1); run(178, 414, 1); run(262, 410, 1); run(344, 414, 1); run(424, 424, 1);
+      caption("SASUKE RETRIEVAL", "FIVE LEAVES AT DAWN");
+    } else if (kind === "akatsuki"){
+      sky([[0, "#0a0a10"], [1, "#16121e"]]);
+      x.fillStyle = "#b3232a"; x.beginPath(); x.arc(w * 0.7, 168, 104, 0, Math.PI * 2); x.fill();   // the red moon
+      x.fillStyle = "rgba(179,35,42,.35)"; x.beginPath(); x.arc(w * 0.7, 168, 132, 0, Math.PI * 2); x.fill();
+      const cloud = (cx, cy, s) => {
+        x.save(); x.translate(cx, cy); x.scale(s, s);
+        x.fillStyle = "#c93327"; x.strokeStyle = "rgba(245,240,235,.9)"; x.lineWidth = 5;
+        x.beginPath();
+        x.arc(-34, 8, 20, Math.PI * 0.6, Math.PI * 1.7); x.arc(-8, -10, 26, Math.PI * 0.95, Math.PI * 2.05);
+        x.arc(24, -6, 22, Math.PI * 1.1, Math.PI * 2.3); x.arc(36, 10, 16, Math.PI * 1.4, Math.PI * 0.75);
+        x.closePath(); x.fill(); x.stroke();
+        x.restore();
+      };
+      cloud(120, 128, 1.05); cloud(356, 300, 1.3); cloud(128, 428, 0.9); cloud(420, 96, 0.72);
+      x.fillStyle = "#06060a"; x.fillRect(0, 500, w, 54);
+      figure(196, 452, 1.25, "#06060a"); figure(292, 458, 1.12, "#06060a");
+      caption("AKATSUKI", "RED CLOUDS AT DUSK");
+    } else if (kind === "pain"){
+      sky([[0, "#71808f"], [0.6, "#46586a"], [1, "#2b3947"]]);
+      /* the Rinnegan rings, faint in the rain sky */
+      x.strokeStyle = "rgba(196,181,253,.5)";
+      [46, 86, 126].forEach((r, i) => { x.lineWidth = i === 1 ? 7 : 4; x.beginPath(); x.arc(w * 0.66, 158, r, 0, Math.PI * 2); x.stroke(); });
+      x.fillStyle = "#141c26";
+      const tower = (tx, tw, th, pipes) => {
+        x.fillRect(tx, 554 - th, tw, th);
+        x.fillRect(tx - 5, 554 - th, tw + 10, 10);
+        x.fillStyle = "#0f151e";
+        for (let i = 0; i < pipes; i++) x.fillRect(tx + 8 + i * ((tw - 14) / Math.max(1, pipes)), 554 - th - 26 - (i % 3) * 12, 7, 28 + (i % 3) * 12);
+        x.fillStyle = "#141c26";
+      };
+      tower(28, 74, 300, 3); tower(128, 58, 380, 2); tower(214, 88, 258, 4); tower(330, 62, 348, 3); tower(420, 70, 282, 2);
+      x.fillStyle = "#0d1219"; x.fillRect(0, 554, w, 6);
+      x.strokeStyle = "rgba(230,240,250,.34)"; x.lineWidth = 2;
+      for (let i = 0; i < 90; i++){ const rx = rnd() * w, ry = rnd() * 520; x.beginPath(); x.moveTo(rx, ry); x.lineTo(rx - 7, ry + 26); x.stroke(); }
+      caption("PAIN", "THE RAIN VILLAGE");
+    } else {   // valley
+      sky([[0, "#8fc7b8"], [0.55, "#3f7d74"], [1, "#173f3c"]]);
+      /* the waterfall, centre, falling the full height */
+      const wg = x.createLinearGradient(0, 90, 0, 554);
+      wg.addColorStop(0, "rgba(240,250,248,.95)"); wg.addColorStop(1, "rgba(190,225,218,.55)");
+      x.fillStyle = wg; x.fillRect(w / 2 - 34, 90, 68, 464);
+      x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = 3;
+      for (let i = 0; i < 9; i++){ const wx = w / 2 - 28 + i * 7; x.beginPath(); x.moveTo(wx, 100); x.lineTo(wx + (rnd() - 0.5) * 8, 548); x.stroke(); }
+      x.fillStyle = "#1b2f33";
+      x.beginPath(); x.moveTo(0, 60); x.lineTo(196, 60); x.lineTo(168, 300); x.lineTo(196, 554); x.lineTo(0, 554); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(w, 60); x.lineTo(w - 196, 60); x.lineTo(w - 168, 300); x.lineTo(w - 196, 554); x.lineTo(w, 554); x.closePath(); x.fill();
+      /* the two statues, facing each other across the falls */
+      const statue = (fx, flip) => {
+        x.save(); x.translate(fx, 66); x.scale(flip, 1); x.fillStyle = "#22383d";
+        x.beginPath(); x.arc(0, 26, 17, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.moveTo(-13, 40); x.lineTo(13, 40); x.lineTo(24, 148); x.lineTo(-24, 148); x.closePath(); x.fill();
+        x.fillRect(-30, 62, 13, 66); x.fillRect(17, 62, 13, 66);
+        x.restore();
+      };
+      statue(98, 1); statue(w - 98, -1);
+      x.fillStyle = "rgba(240,250,248,.75)"; x.beginPath(); x.ellipse(w / 2, 552, 92, 13, 0, 0, Math.PI * 2); x.fill();
+      caption("VALLEY OF THE END", "TWO STATUES · ONE RIVER");
+    }
+  });
+  decorTexCache[kind] = tex;
+  return tex;
 }
 
 /* The museum: an atrium + four wings joined by corridors and open archways.
@@ -4116,6 +4892,29 @@ function buildGrandHall(){
   door.position.set(-4.35, 1.28, 5 - 0.02);
   door.rotation.y = Math.PI;
   grp.add(door);
+  /* corridor decor: the painted era posters (see decorTexture) in
+     museum frames, on the corridor walls ONLY — the one wall space
+     the hang system never uses, so they finish the rooms without
+     ever meeting a hanging. They're wall occluders for taps, never
+     pick targets: decoration, not collection. */
+  const posterFrameMat = new THREE.MeshStandardMaterial({ color: 0x2b1d12, roughness: 0.5, metalness: 0.15 });
+  const poster = (kind, px, pz, rotY) => {
+    const g = new THREE.Group();
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.86, 0.06), posterFrameMat);
+    back.position.z = -0.012; back.userData.wall = true; g.add(back); GG.wallPick.push(back);
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.76), goldMat);
+    trim.position.z = 0.034; g.add(trim);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.68),
+      new THREE.MeshStandardMaterial({ map: decorTexture(kind), roughness: 0.85 }));
+    art.position.z = 0.042; art.userData.wall = true; g.add(art); GG.wallPick.push(art);
+    g.position.set(px, 2.18, pz); g.rotation.y = rotY;
+    grp.add(g);
+  };
+  const OFF = 0.055;
+  poster("waves", -1.5 + OFF, -6, Math.PI / 2);    poster("chunin", 1.5 - OFF, -6, -Math.PI / 2);
+  poster("retrieval", -1.5 + OFF, 6, Math.PI / 2); poster("akatsuki", 1.5 - OFF, 6, -Math.PI / 2);
+  poster("pain", 8, -1.5 + OFF, 0);                poster("valley", 8, 1.5 - OFF, Math.PI);
+  poster("akatsuki", -8, -1.5 + OFF, 0);           poster("waves", -8, 1.5 - OFF, Math.PI);
   return grp;
 }
 function makeHangMesh(h, idx, fm, boardMat, shared){
@@ -4131,27 +4930,35 @@ function makeHangMesh(h, idx, fm, boardMat, shared){
     new THREE.MeshBasicMaterial({ color: 0xffb03a, transparent: true, opacity: 0, depthWrite: false }));
   flash.position.z = -0.07; flash.visible = false; grp.add(flash);
   grp.userData.flash = flash;
-  /* a blooming SE piece hangs frameless whatever the frame settings
-     say — its art needs a bare edge to climb out of. A piece in a
-     shared-frame row also skips its own frame: the row's one big
+  /* a blooming set piece hangs frameless BY DEFAULT — its art needs
+     a bare edge to climb out of — but an explicit frame choice (piece,
+     row, or a room style actually picked for the room) overrides the
+     theme and the piece renders framed: see bloomFrameless. A piece
+     in a shared-frame row also skips its own frame: the row's one big
      frame (in GG.sharedGroup) holds it instead. Otherwise the frame
      is the piece's own override, or its room's bench-console style. */
-  const noFrame = isSeBloom(h) || isSpBloom(h) || shared || hangFrameStyle(h) === "none";
+  const noFrame = shared || (isBloom(h) ? bloomFrameless(h) : hangFrameStyle(h) === "none");
   if (!noFrame){
+    /* depth ladder inside the group (the group origin sits 0.075 off
+       the wall): frame back −0.047…0.023, trim 0.034, board 0.042,
+       card faces 0.052, placard 0.064 — every surface at least 8 mm
+       clear of the next. The old stack floated the trim just 1 mm in
+       front of the frame's front face (0.036 over 0.035) and the board
+       4 mm over that, which depth-fought at glancing angles. */
     const back = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, s.h + 0.2, 0.07), fm.frame);
-    grp.add(back);
+    back.position.z = -0.012; grp.add(back);
     const trim = new THREE.Mesh(new THREE.PlaneGeometry(s.w + 0.08, s.h + 0.08), fm.gold);
-    trim.position.z = 0.036; grp.add(trim);
+    trim.position.z = 0.034; grp.add(trim);
   }
   const bare = noFrame || GALLERY_PREFS.mat === "none";
   const board = new THREE.Mesh(new THREE.PlaneGeometry(bare ? s.w : s.w + 0.03, bare ? s.h : s.h + 0.03), boardMat);
-  board.position.z = 0.04; grp.add(board);
+  board.position.z = 0.042; grp.add(board);
   const n = e.ids.length;
   e.ids.forEach((id, j) => {
     const rec = cardEls[id];
     const cm = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.42, metalness: 0.05 });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), cm);
-    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0, 0, 0.048);
+    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0, 0, 0.052);
     plane.userData.hang = idx;
     grp.add(plane); GG.pick.push(plane);
     loadCardTexture(rec, cm);
@@ -4166,7 +4973,7 @@ function makeHangMesh(h, idx, fm, boardMat, shared){
      the vertical room for it (ROWGAP below). */
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26),
     new THREE.MeshStandardMaterial({ map: placardTexture(e), roughness: 0.85 }));
-  pl.position.set(0, -(s.h / 2 + 0.25), 0.058);
+  pl.position.set(0, -(s.h / 2 + 0.25), 0.064);
   grp.add(pl);
   const t = wallTransform(h.wall, h.u, h.y);
   grp.position.copy(t.pos); grp.rotation.y = t.rotY;
@@ -4175,6 +4982,8 @@ function makeHangMesh(h, idx, fm, boardMat, shared){
 function buildGrandHangings(){
   ggSeRooms = seCompletedRooms();
   ggSpRooms = spCompletedRooms();
+  ggArRooms = arCompletedRooms();
+  ggDspRooms = dspCompletedRooms();
   if (!GG || !GG.hangGroup) return;
   [...GG.hangGroup.children].forEach(c => { GG.hangGroup.remove(c); disposeScene(c); });
   if (GG.sharedGroup) [...GG.sharedGroup.children].forEach(c => { GG.sharedGroup.remove(c); disposeScene(c); });
@@ -4200,22 +5009,30 @@ function buildGrandHangings(){
   if (GG.sharedGroup){
     shared.groups.forEach(g => {
       const roomStyle = roomFramePref((MUSEUM_WALLS[g.wall] || {}).room || "atrium").style;
-      const fm = matsFor(roomStyle === "none" ? "gold" : roomStyle);
+      const style = g.style || roomStyle;   // a row flipped from the Options bar beats the room style
+      if (g.style === "none") return;   // "No frame" for the row: no strip at all — the pieces hang bare
+      const fm = matsFor(style === "none" ? "gold" : style);
       const grp = new THREE.Group();
+      /* same depth ladder as a piece's own frame: back −0.047…0.023
+         inside the group, trim 0.034 — never the old 1 mm trim float */
       const back = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.24, g.hgt + 0.24, 0.07), fm.frame);
-      grp.add(back);
+      back.position.z = -0.012; grp.add(back);
       const trim = new THREE.Mesh(new THREE.PlaneGeometry(g.w + 0.1, g.hgt + 0.1), fm.gold);
-      trim.position.z = 0.036; grp.add(trim);
+      trim.position.z = 0.034; grp.add(trim);
       const t = wallTransform(g.wall, g.uMid, g.yMid);
-      grp.position.copy(t.pos).addScaledVector(wallNormal(g.wall), -0.028);
+      grp.position.copy(t.pos).addScaledVector(wallNormal(g.wall), -0.020);
       grp.rotation.y = t.rotY;
       GG.sharedGroup.add(grp);
     });
   }
   buildSeRoomFx();
   buildSpRoomFx();
+  buildArRoomFx();
+  buildDspRoomFx();
   seAnnounce();
   spAnnounce();
+  arAnnounce();
+  dspAnnounce();
   if (ggSelIdx >= HANGINGS.length) ggSelIdx = -1;
   updateHalos(); renderSelPanel();
   if (ggMode === "walk") ggStops = buildGrandStops();
@@ -4237,6 +5054,10 @@ function buildGrandScene(){
   scene.add(GG.seGroup);
   GG.spGroup = new THREE.Group();
   scene.add(GG.spGroup);
+  GG.arGroup = new THREE.Group();
+  scene.add(GG.arGroup);
+  GG.dspGroup = new THREE.Group();
+  scene.add(GG.dspGroup);
   GG.built = true; ggDirty = false;
   buildGrandHangings();
   if (ggMode === "walk"){
@@ -4348,6 +5169,8 @@ function moveHangMesh(idx){
   mesh.position.copy(t.pos); mesh.rotation.y = t.rotY;
   layoutSeStrip(idx);   // a blooming SE piece drags its art strip with it
   layoutSpStrip(idx);   // …and a blazing SP piece drags its flame with it
+  layoutArStrip(idx);   // …an AR piece its current streamer
+  layoutDspStrip(idx);  // …and a Diamond SP piece its gold ray fan
 }
 function setGGMode(m){
   ggMode = m;
@@ -4383,6 +5206,9 @@ function syncGGBar(){
     tgl.setAttribute("aria-expanded", ggBarOpen ? "true" : "false");
   }
   if (bar) bar.classList.toggle("hidden", !(grand && ggBarOpen));
+  /* the Room frame picker always names the room you're standing in */
+  const rf = $("#ggRoomFrameSel");
+  if (rf && grand && GG && GG.built) rf.value = roomFramePref(ggCurrentRoom()).style;
 }
 function syncGGChrome(){
   const walk = ggMode === "walk";
@@ -4471,7 +5297,7 @@ function grandTick(dt){
     if (ggKeys.right) mx += 1;
     if (gJoyVec.x || gJoyVec.y){ mx += gJoyVec.x; mz += gJoyVec.y; }
     if (gpVec.x || gpVec.y){ mx += gpVec.x; mz += gpVec.y; }
-    const st = walkStep(GG.walk, mx, mz, GG.yaw, dt, 4.9 * sprintMult());
+    const st = walkStep(GG.walk, mx, mz, GG.yaw, dt, 4.9 * sprintMult(), gpDriving);
     const px = GG.pos.x, pz = GG.pos.z;
     /* rooms + corridors collision: slide along walls, blocked by furniture */
     if (ggWalkFree(GG.pos.x + st.dx, GG.pos.z, 0.55, GG.walk.yOff)) GG.pos.x += st.dx;
@@ -4750,6 +5576,91 @@ $("#ggBarToggle").addEventListener("click", () => {
 });
 /* the size control that replaced the top bar's wall picker */
 $("#ggSizeSel").addEventListener("change", e => applyRoomSize(e.target.value));
+
+/* ---------- the Options bar's Frames controls ----------
+   The bench consoles still exist, but restyling a room or a row
+   shouldn't mean walking to a bench: these two pickers do it from
+   right where you're standing, fullscreen included. Room applies the
+   room-wide style (the bench console's widest level). Row finds a
+   side-by-side run in this room — the selected piece's row first,
+   else the row nearest you — and flips the whole run at once: pieces
+   in a shared frame carry the style on the row itself (h.rowFrame,
+   saved with the hanging), the rest take it as their own frame. */
+function ggBarRows(room){
+  const byWall = {};
+  HANGINGS.forEach((h, i) => { if (((MUSEUM_WALLS[h.wall] || {}).room || "atrium") === room) (byWall[h.wall] = byWall[h.wall] || []).push(i); });
+  const rows = [];
+  Object.keys(byWall).forEach(wall => {
+    const def = MUSEUM_WALLS[wall], len = def.to - def.from;
+    const idxs = byWall[wall].slice().sort((a, b) => HANGINGS[a].y - HANGINGS[b].y);
+    const bands = [];
+    idxs.forEach(i => {
+      const r = bands[bands.length - 1];
+      if (r && Math.abs(HANGINGS[i].y - r.y) < 0.55){ r.items.push(i); r.y = r.items.reduce((a, j) => a + HANGINGS[j].y, 0) / r.items.length; }
+      else bands.push({ y: HANGINGS[i].y, items: [i] });
+    });
+    bands.forEach(r => {
+      const items = r.items.slice().sort((a, b) => HANGINGS[a].u - HANGINGS[b].u);
+      let run = [items[0]];
+      const flush = () => { if (run.length >= 2) rows.push({ wall, idxs: run.slice() }); run = []; };
+      for (let k = 1; k < items.length; k++){
+        const a = HANGINGS[items[k - 1]], b = HANGINGS[items[k]];
+        const gap = (b.u - a.u) * len - (hangSize(a).w + hangSize(b).w) / 2;
+        if (gap <= 1.0) run.push(items[k]); else { flush(); run = [items[k]]; }
+      }
+      flush();
+    });
+  });
+  return rows;
+}
+function ggBarRowTarget(room){
+  const rows = ggBarRows(room);
+  if (!rows.length) return null;
+  if (ggSelIdx >= 0){ const r = rows.find(r => r.idxs.indexOf(ggSelIdx) >= 0); if (r) return r; }
+  if (GG && GG.pos){
+    let best = null, bd = Infinity;
+    rows.forEach(r => {
+      let sx = 0, sz = 0;
+      r.idxs.forEach(i => { const t = wallTransform(HANGINGS[i].wall, HANGINGS[i].u, HANGINGS[i].y); sx += t.pos.x; sz += t.pos.z; });
+      const dx = sx / r.idxs.length - GG.pos.x, dz = sz / r.idxs.length - GG.pos.z, d = dx * dx + dz * dz;
+      if (d < bd){ bd = d; best = r; }
+    });
+    if (best) return best;
+  }
+  return rows[0];
+}
+function applyRoomFrame(style){
+  const room = ggCurrentRoom();
+  setRoomFramePref(room, { style });
+  syncGGBar();
+  toast((GG_ROOM_NAMES[room] || "Room") + " — " + (style === "none" ? "no frames" : style + " frames") + " for the room's pictures");
+}
+function applyRowFrame(style){
+  const room = ggCurrentRoom();
+  const row = ggBarRowTarget(room);
+  if (!row){ toast("No side-by-side row in " + (GG_ROOM_NAMES[room] || "this room") + " yet — hang 2 or more pieces in a row first"); return; }
+  const shared = sharedRowGroups().byIdx;
+  let n = 0;
+  row.idxs.forEach(i => {
+    const h = HANGINGS[i];
+    /* shared-strip pieces and blooming set pieces both take the style
+       as the row's own choice (h.rowFrame): for a shared strip it
+       restyles the strip, for a blooming piece it's the explicit
+       choice that overrides the theme's frameless default */
+    if (shared.has(i) || isBloom(h)){ h.rowFrame = style; n++; }
+    else { h.frame = style; n++; }
+  });
+  if (!n) return;
+  saveState();
+  if (GG && GG.built) buildGrandHangings();
+  toast(row.idxs.length + "-piece row on the " + MUSEUM_WALLS[row.wall].name + " — " + (style === "none" ? "no frame" : "a " + style + " frame"));
+}
+$("#ggRoomFrameSel").addEventListener("change", e => applyRoomFrame(e.target.value));
+$("#ggRowFrameSel").addEventListener("change", e => { applyRowFrame(e.target.value); e.target.value = ""; });
+/* Controller settings from the Options bar too — the same sheet the
+   header button and the in-stage pill open, rehomed into the stage
+   by openScrim while fullscreen/immersive covers it */
+$("#ggPadBtn").addEventListener("click", openPadSheet);
 
 /* ---------- bench console handlers ---------- */
 $("#roomFrameSeg").addEventListener("click", e => {
@@ -6442,7 +7353,7 @@ function konohaTick(dt){
     if (kvKeys.right) mx += 1;
     if (gJoyVec.x || gJoyVec.y){ mx += gJoyVec.x; mz += gJoyVec.y; }
     if (gpVec.x || gpVec.y){ mx += gpVec.x; mz += gpVec.y; }
-    const st = walkStep(KV.walk, mx, mz, KV.yaw, dt, 6.4 * sprintMult());
+    const st = walkStep(KV.walk, mx, mz, KV.yaw, dt, 6.4 * sprintMult(), gpDriving);
     const px = KV.pos.x, pz = KV.pos.z;
     if (kvWalkFree(KV.pos.x + st.dx, KV.pos.z)) KV.pos.x += st.dx;
     if (kvWalkFree(KV.pos.x, KV.pos.z + st.dz)) KV.pos.z += st.dz;
@@ -6944,7 +7855,8 @@ document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
 /* ============ GAMEPAD — a PS5 controller (or any standard-mapping pad) ============
    Left stick walks (relative to facing, push further = faster, exactly
-   like the touch joystick; the D-pad walks too), right stick looks.
+   like the touch joystick), right stick looks, and the D-pad navigates
+   menus whenever one is open — it never walks.
    The sticks are fixed — every BUTTON action is remappable from the
    Controller sheet (Gallery header), saved in the same record as the
    collection. Whichever input was touched last drives: pad, touch
@@ -6964,6 +7876,7 @@ const PAD_ACTIONS = [
 ];
 const PAD_DEFAULTS = { interact: 0, back: 1, run: 7, next: 5, prev: 4, menu: 9, fullscreen: 8, jump: 2 };
 let PAD_MAP = Object.assign({}, PAD_DEFAULTS);
+let PAD_SENS = 50;   // look sensitivity slider, 0..100 — 50 reproduces the original turn rates exactly
 const PAD_BTN_NAMES = ["✕ Cross", "○ Circle", "□ Square", "△ Triangle", "L1", "R1", "L2", "R2", "Share", "Options", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS", "Touchpad"];
 function padBtnName(i){ return PAD_BTN_NAMES[i] || ("Button " + i); }
 const gpPrevBtns = new Array(24).fill(false);
@@ -6974,37 +7887,161 @@ function currentGamepad(){
   for (let i = 0; i < list.length; i++){ if (list[i] && list[i].connected) return list[i]; }
   return null;
 }
+/* Stick response, tuned for low latency: a small radial deadzone
+   (0.11 — just enough to swallow resting-stick drift) with the range
+   past it rescaled to a full 0..1, so movement starts the instant the
+   stick leaves the deadzone and full tilt still means full speed.
+   The old per-axis 0.18 / 0.16 cutoffs ate the first fifth of every
+   stick throw before anything happened — most of the "sluggish" feel.
+   No smoothing state anywhere: whatever the pad reports on a frame is
+   what that same frame uses. */
+const PAD_DZ = 0.11;
+function padStick(x, y){
+  const mag = Math.hypot(x || 0, y || 0);
+  if (mag < PAD_DZ) return [0, 0];
+  const scaled = Math.min(1, (mag - PAD_DZ) / (1 - PAD_DZ));
+  const s = scaled / mag;
+  return [(x || 0) * s, (y || 0) * s];
+}
+/* ---------- D-pad menu navigation ----------
+   The split he asked for: the left stick is movement, the D-pad is
+   menus. The D-pad NEVER walks. While the Options bar, Inspect, or
+   any sheet is open, it moves a visible focus highlight through that
+   menu's controls (geometry-based: the nearest control in the
+   pressed direction, so rows, grids and stacked sheets all behave);
+   Left/Right on a focused picker or slider adjusts it in place, and
+   the Interact button activates the highlighted control. Holding a
+   direction repeats after a beat. Fixed role — not a remappable
+   action — so saved padMaps are untouched. */
+let padFocusEl = null;
+let padNavHold = { dir: null, next: 0 };
+function padMenuOpen(){
+  if (filter !== "gallery") return false;
+  return isInspectOpen() || !!document.querySelector(".scrim.open") || (gZone === "grand" && ggBarOpen);
+}
+function padNavClear(){
+  if (padFocusEl){ padFocusEl.classList.remove("pad-focus"); padFocusEl = null; }
+}
+function padNavSet(el){
+  if (padFocusEl === el) return;
+  padNavClear();
+  padFocusEl = el;
+  if (el){ el.classList.add("pad-focus"); try { el.focus({ preventScroll: true }); } catch (err){} }
+}
+function padNavScope(){
+  const sheet = document.querySelector(".scrim.open .sheet");
+  if (sheet) return sheet;
+  if (isInspectOpen()) return $("#inspOverlay");
+  if (gZone === "grand" && ggBarOpen) return $("#ggBar");
+  return null;
+}
+function padNavList(){
+  const scope = padNavScope();
+  if (!scope) return [];
+  return Array.from(scope.querySelectorAll("button, select, input, textarea")).filter(el =>
+    !el.disabled && !el.classList.contains("hidden") && el.getClientRects().length > 0);
+}
+function padNavFocused(){
+  const list = padNavList();
+  return padFocusEl && list.indexOf(padFocusEl) >= 0 ? padFocusEl : null;
+}
+function padNavActivate(){
+  const f = padNavFocused();
+  if (!f) return false;
+  if (f.tagName === "SELECT" || f.type === "range"){ try { f.focus({ preventScroll: true }); } catch (err){} return true; }
+  f.click();
+  return true;
+}
+function padNav(dir){
+  const list = padNavList();
+  if (!list.length){ padNavClear(); return; }
+  let cur = padNavFocused();
+  if (!cur && document.activeElement && list.indexOf(document.activeElement) >= 0) cur = document.activeElement;
+  if (cur && (dir === "left" || dir === "right")){
+    if (cur.tagName === "SELECT"){
+      cur.selectedIndex = Math.max(0, Math.min(cur.options.length - 1, cur.selectedIndex + (dir === "right" ? 1 : -1)));
+      cur.dispatchEvent(new Event("change", { bubbles: true }));
+      padNavHold = { dir, next: performance.now() + 380 };
+      return;
+    }
+    if (cur.type === "range"){
+      const min = parseFloat(cur.min) || 0, max = parseFloat(cur.max) || 100, step = (max - min) / 20 || 1;
+      cur.value = Math.max(min, Math.min(max, (parseFloat(cur.value) || 0) + (dir === "right" ? step : -step)));
+      cur.dispatchEvent(new Event("input", { bubbles: true }));
+      padNavHold = { dir, next: performance.now() + 380 };
+      return;
+    }
+  }
+  if (!cur){ padNavSet(list[0]); padNavHold = { dir, next: performance.now() + 380 }; return; }
+  const r0 = cur.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+  let best = null, bs = Infinity;
+  list.forEach(el => {
+    if (el === cur) return;
+    const r = el.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+    const dx = ex - cx, dy = ey - cy;
+    let primary, perp;
+    if (dir === "right"){ if (dx <= 4) return; primary = dx; perp = Math.abs(dy); }
+    else if (dir === "left"){ if (dx >= -4) return; primary = -dx; perp = Math.abs(dy); }
+    else if (dir === "down"){ if (dy <= 4) return; primary = dy; perp = Math.abs(dx); }
+    else { if (dy >= -4) return; primary = -dy; perp = Math.abs(dx); }
+    const score = primary + perp * 2.2;
+    if (score < bs){ bs = score; best = el; }
+  });
+  if (best) padNavSet(best);
+  padNavHold = { dir, next: performance.now() + 380 };
+}
 function pollGamepad(dt){
   const gp = currentGamepad();
-  if (!gp){ gpVec.x = 0; gpVec.y = 0; gpRun = false; return; }
+  if (!gp){ gpVec.x = 0; gpVec.y = 0; gpRun = false; gpDriving = false; return; }
   const pressed = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
   const snapshot = () => { for (let i = 0; i < gpPrevBtns.length; i++) gpPrevBtns[i] = pressed(i); };
   if (padListenAction){
     for (let i = 0; i < gp.buttons.length; i++){
       if (pressed(i) && !gpPrevBtns[i]){ assignPadButton(padListenAction, i); break; }
     }
-    gpVec.x = 0; gpVec.y = 0; gpRun = false;
+    gpVec.x = 0; gpVec.y = 0; gpRun = false; gpDriving = false;
     snapshot();
     return;
   }
   const uiOpen = isInspectOpen() || !!document.querySelector(".scrim.open");
-  const DZ = 0.18;
-  let vx = Math.abs(gp.axes[0] || 0) > DZ ? gp.axes[0] : 0;
-  let vy = Math.abs(gp.axes[1] || 0) > DZ ? gp.axes[1] : 0;
-  if (pressed(14)) vx -= 1;
-  if (pressed(15)) vx += 1;
-  if (pressed(12)) vy -= 1;
-  if (pressed(13)) vy += 1;
-  if (uiOpen || filter !== "gallery"){ gpVec.x = 0; gpVec.y = 0; }
-  else { gpVec.x = Math.max(-1, Math.min(1, vx)); gpVec.y = Math.max(-1, Math.min(1, -vy)); }
+  /* D-pad = menu navigation whenever a menu is open (see padNav);
+     with nothing open it does nothing — it no longer walks */
+  const DPAD = [[12, "up"], [13, "down"], [14, "left"], [15, "right"]];
+  if (padMenuOpen()){
+    let navDir = null;
+    DPAD.forEach(([i, d]) => { if (pressed(i) && !gpPrevBtns[i]) navDir = d; });
+    if (navDir) padNav(navDir);
+    else if (padNavHold.dir){
+      const held = DPAD.find(([, d]) => d === padNavHold.dir);
+      if (held && pressed(held[0]) && performance.now() >= padNavHold.next){ padNav(padNavHold.dir); padNavHold.next = performance.now() + 130; }
+      if (held && !pressed(held[0])) padNavHold.dir = null;
+    }
+  } else {
+    padNavHold.dir = null;
+    padNavClear();
+  }
+  const ls = padStick(gp.axes[0], gp.axes[1]);
+  let vx = ls[0], vy = ls[1];
+  if (uiOpen || filter !== "gallery"){ gpVec.x = 0; gpVec.y = 0; gpDriving = false; }
+  else {
+    gpVec.x = Math.max(-1, Math.min(1, vx)); gpVec.y = Math.max(-1, Math.min(1, -vy));
+    gpDriving = !!(gpVec.x || gpVec.y);
+  }
   if (!uiOpen && filter === "gallery"){
-    const lx = Math.abs(gp.axes[2] || 0) > 0.16 ? gp.axes[2] : 0;
-    const ly = Math.abs(gp.axes[3] || 0) > 0.16 ? gp.axes[3] : 0;
+    /* Right stick looks — applied straight to yaw/pitch this frame, no
+       lerp, no easing buffer: the camera turns exactly as fast as the
+       stick says, starting on the first frame. The base rates are the
+       original ones he calls perfect; the Controller sheet's
+       sensitivity slider scales them (50 on the slider = exactly the
+       original rates, so nothing changes until he moves it). */
+    const rs = padStick(gp.axes[2], gp.axes[3]);
+    const lx = rs[0], ly = rs[1];
     if (lx || ly){
       const W = gZone === "grand" ? GG : gZone === "konoha" ? KV : G;
       if (W){
-        W.yaw -= lx * dt * 2.4;
-        W.pitch = Math.max(-0.62, Math.min(0.62, W.pitch - ly * dt * 2.0));
+        const sm = PAD_SENS / 50;
+        W.yaw -= lx * dt * 2.4 * sm;
+        W.pitch = Math.max(-0.62, Math.min(0.62, W.pitch - ly * dt * 2.0 * sm));
         if (gZone === "grand") ggGlide = null; else if (gZone === "konoha") kvGlide = null; else gGlide = null;
       }
     }
@@ -7022,6 +8059,12 @@ function padAction(act){
   if (filter !== "gallery") return;
   if (act === "back"){ padBack(); return; }
   if (act === "menu"){ padMenu(); return; }
+  /* with a menu open, Interact works the menu: activate the control
+     the D-pad highlight is on (or land the highlight on the first) */
+  if (act === "interact" && padMenuOpen()){
+    if (!padNavActivate()){ const l = padNavList(); if (l.length) padNavSet(l[0]); }
+    return;
+  }
   if (isInspectOpen() || document.querySelector(".scrim.open")) return;
   if (act === "jump"){ tryJump(activeWalk()); return; }
   if (act === "next"){ if (gZone === "grand") goToGGStop(ggView + 1); else if (gZone === "konoha") goToKVStop(kvView + 1); else goToStop(gView + 1); }
@@ -7046,6 +8089,12 @@ function padMenu(){
 /* Interact = tap whatever sits in the centre of the view, with the
    same occlusion rules as a finger tap in each world */
 function padInteract(){
+  /* a focused Controller pill takes the press: Interact opens the
+     Controller sheet instead of raycasting the view centre */
+  const pill = $("#padPill");
+  if (pill && !pill.classList.contains("hidden") && document.activeElement === pill){
+    openPadSheet(); pill.blur(); return;
+  }
   if (typeof THREE === "undefined") return;
   const zero = new THREE.Vector2(0, 0);
   if (gZone === "main" && G && G.scene){
@@ -7084,6 +8133,9 @@ function assignPadButton(act, idx){
 function syncPadPanel(){
   const rows = $("#padRows");
   if (!rows) return;
+  const sensEl = $("#padSens"), sensVal = $("#padSensVal");
+  if (sensEl) sensEl.value = PAD_SENS;
+  if (sensVal) sensVal.textContent = PAD_SENS;
   rows.innerHTML = PAD_ACTIONS.map(([key, label, desc]) => `
     <div class="room-piece">
       <span class="rp-name">${label}<small style="display:block; font-weight:500; color:var(--ink3); font-size:12px; white-space:normal">${desc}</small></span>
@@ -7099,7 +8151,19 @@ function updatePadStatus(){
   const pill = $("#padPill");
   if (pill) pill.classList.toggle("hidden", !gp);
 }
-$("#gPadBtn").addEventListener("click", () => { syncPadPanel(); openScrim($("#padScrim")); });
+function openPadSheet(){ syncPadPanel(); openScrim($("#padScrim")); }
+$("#gPadBtn").addEventListener("click", openPadSheet);
+/* the in-stage pill opens the same sheet — openScrim rehomes the sheet
+   inside the stage while fullscreen/immersive covers it, so it works
+   without ever leaving the hall. Blur after a tap/click so the pill
+   doesn't stay focused and swallow the pad's next Interact press. */
+const padPillEl = $("#padPill");
+if (padPillEl) padPillEl.addEventListener("click", () => { openPadSheet(); padPillEl.blur(); });
+$("#padSens").addEventListener("input", e => {
+  PAD_SENS = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+  $("#padSensVal").textContent = PAD_SENS;
+  saveState();
+});
 $("#padRows").addEventListener("click", e => {
   const b = e.target.closest("[data-assign]");
   if (!b) return;
@@ -7108,10 +8172,11 @@ $("#padRows").addEventListener("click", e => {
 });
 $("#padReset").addEventListener("click", () => {
   PAD_MAP = Object.assign({}, PAD_DEFAULTS);
+  PAD_SENS = 50;
   padListenAction = null;
   saveState();
   syncPadPanel();
-  toast("Controller buttons reset to defaults");
+  toast("Controller settings reset to defaults");
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && padListenAction){ padListenAction = null; syncPadPanel(); }
