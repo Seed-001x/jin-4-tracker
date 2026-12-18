@@ -373,10 +373,18 @@
   .g-fade{position:absolute; inset:0; background:#05050a; opacity:0; pointer-events:none; transition:opacity .3s ease; z-index:6}
   .g-fade.on{opacity:1}
   .gg-bar{
-    position:absolute; top:58px; left:50%; transform:translateX(-50%); z-index:5;
+    position:absolute; top:calc(64px + env(safe-area-inset-top,0px)); left:8px; right:8px; z-index:5;
     display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center;
-    max-width:calc(100% - 16px);
+    width:auto; max-width:none;
   }
+  /* Hang a card lives IN the same row as the Arrange / Walk it toggle —
+     never on its own row above it, where the centred shrink-to-fit bar
+     pushed it up under the top HUD and cut it off. The two controls are
+     kept unbreakable (no shrink, no wrap between them); only the wall
+     picker is allowed to drop to a second row, and only on narrow screens. */
+  .gg-bar #ggHangBtn{flex:0 0 auto; white-space:nowrap}
+  .gg-bar #ggModeSeg{flex:0 0 auto}
+  .gg-bar #ggModeSeg button{white-space:nowrap}
   .gg-bar .toolbtn{
     background:rgba(9,10,17,.72); color:#fff; border-color:rgba(255,255,255,.42);
     -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
@@ -394,7 +402,16 @@
     background:var(--surface); color:var(--ink); border-color:var(--line2);
     -webkit-backdrop-filter:none; backdrop-filter:none; width:100%; max-width:none;
   }
-  @media (max-width:560px){ .gg-bar{top:54px} }
+  @media (max-width:560px){
+    /* keep the bar clear of the top HUD on phones (an earlier 54px rule
+       pushed its first row back up under the HUD) and pack Hang + the
+       Arrange / Walk it toggle onto ONE row; the wall picker drops to
+       its own row underneath instead of pushing Hang off the top */
+    .gg-bar{top:calc(60px + env(safe-area-inset-top,0px)); row-gap:6px}
+    .gg-bar .toolbtn{padding:8px 11px; font-size:13px; min-height:38px}
+    .gg-bar .seg button{padding:8px 11px; font-size:13px; min-height:38px}
+    .gg-bar .gg-wallsel{flex:1 1 100%; max-width:280px; min-height:38px}
+  }
 
   /* ---------- inspect: the piece pops out INSIDE the stage ----------
      The overlay lives inside #gStage, so it is part of the fullscreen
@@ -881,7 +898,7 @@
   <div class="sheet">
     <button class="x" data-close aria-label="Close">✕</button>
     <h3>Hang a card</h3>
-    <p>Pick the wall, then the card — hold it down and drag it into place after. Every copy you own can hang separately, side by side.</p>
+    <p>Pick the wall, then the card — it lands right where you're looking, beside anything already there, and you can drag it anywhere on the wall after. Every copy you own can hang separately, side by side.</p>
     <h4 style="margin:10px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.09em; color:var(--ink3)">Wall</h4>
     <select class="gg-wallsel light" id="hangWallSel" aria-label="Wall to hang on"></select>
     <div id="hangRows" style="margin-top:12px"></div>
@@ -1658,7 +1675,7 @@ function buildGalleryWorld(){
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
   const camera = new THREE.PerspectiveCamera(67, 1.5, 0.1, 160);
   camera.rotation.order = "YXZ";
-  G = { renderer, camera, scene: null, pick: [], pos: new THREE.Vector3(0, EYE, 1.5),
+  G = { renderer, camera, scene: null, pick: [], wallPick: [], pos: new THREE.Vector3(0, EYE, 1.5),
         yaw: Math.PI, pitch: 0, hallL: 10, raf: 0, running: false };
   attachGalleryInput(renderer.domElement);
   onGalleryResize();
@@ -1848,6 +1865,7 @@ function buildHall(L){
     const w = new THREE.Mesh(new THREE.PlaneGeometry(L, 3.3), wallMat);
     w.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
     w.position.set(s * WALL_X, 1.65, L / 2); grp.add(w);
+    w.userData.wall = true; G.wallPick.push(w);   // tap occluder: a wall in front of the door must swallow the tap, never trigger it
     const wains = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, L), trimMat);
     wains.position.set(s * (WALL_X - 0.03), 0.425, L / 2); grp.add(wains);
     const crown = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, L), trimMat);
@@ -1857,8 +1875,10 @@ function buildHall(L){
   });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 0.4, 3.3), wallMat);
   back.position.set(0, 1.65, 0); grp.add(back);
+  back.userData.wall = true; G.wallPick.push(back);
   const front = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 0.4, 3.3), wallMat);
   front.rotation.y = Math.PI; front.position.set(0, 1.65, L); grp.add(front);
+  front.userData.wall = true; G.wallPick.push(front);
   const panelMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: T.panel, emissiveIntensity: GALLERY_PREFS.spots ? 1.7 : 0.35 });
   const spacing = Math.max(4.2, L / 9);
   for (let z = 2.4; z < L - 0.5; z += spacing){
@@ -1917,7 +1937,7 @@ function buildExhibits(ex){
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(theme.bg);
   scene.fog = new THREE.Fog(theme.bg, 24, 78);
-  G.scene = scene; G.pick = [];
+  G.scene = scene; G.pick = []; G.wallPick = [];
   const half = Math.ceil(ex.length / 2);
   const left = ex.slice(0, half), right = ex.slice(half);
   const lay = items => {
@@ -2133,8 +2153,15 @@ function galleryTap(e){
   const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const rc = new THREE.Raycaster();
   rc.setFromCamera(nd, G.camera);
-  const hit = rc.intersectObjects(G.pick, false)[0];
+  /* Occlusion-correct: walls are in the test set, and only the CLOSEST
+     hit counts. The old test raycast the door alone with an endless
+     ray, so tapping a wall whose sight-line happened to reach the door
+     behind it teleported you — a wall tap must never change zones.
+     Only a tap that lands on the door itself (nothing in front of it)
+     goes through, exactly like walking into it. */
+  const hit = rc.intersectObjects(G.pick.concat(G.wallPick || []), false)[0];
   if (!hit) return;
+  if (hit.object.userData.wall) return;
   if (hit.object.userData.door){ teleportTo("grand"); return; }
   const idx = hit.object.userData.ex, ex = gExhibits[idx];
   if (!ex) return;
@@ -2404,6 +2431,7 @@ let ggWall = "A-NW", ggMode = "edit", ggSelIdx = -1, ggDirty = true;
 let ggStops = [], ggView = 0, ggNear = -1, ggLastStop = -1, ggGlide = null, ggStopPoses = [];
 const ggKeys = { fwd:false, back:false, left:false, right:false };
 let hangEntriesCache = [];
+let ggHangReturnMode = null;   // mode the visitor was in when the hang picker opened — a finished hang returns to it, never trapping him in Arrange
 
 function hangExhibit(h){
   const grp = h.ids.length > 1 ? (GROUP_OF[h.ids[0]] || null) : null;
@@ -2491,7 +2519,7 @@ function buildGrandWorld(){
   gStage.insertBefore(renderer.domElement, gStage.firstChild);
   const camera = new THREE.PerspectiveCamera(58, 1.5, 0.1, 160);
   camera.rotation.order = "YXZ";
-  GG = { renderer, camera, scene: null, hangGroup: null, pick: [], doorPick: [], built: false,
+  GG = { renderer, camera, scene: null, hangGroup: null, pick: [], doorPick: [], wallPick: [], built: false,
          pos: new THREE.Vector3(0, GG_EYE, 3.9), yaw: 0, pitch: 0, raf: 0, running: false,
          lookCur: new THREE.Vector3(0, 1.95, -5), camAnim: null };
   attachGrandInput(renderer.domElement);
@@ -2559,6 +2587,7 @@ function buildGrandHall(){
     const w = new THREE.Group();
     const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), wallMat);
     p.position.y = H / 2; w.add(p);
+    p.userData.wall = true; GG.wallPick.push(p);   // tap occluder — see ggRaycastDoor
     const wains = new THREE.Mesh(new THREE.BoxGeometry(len, 0.92, 0.07), trimMat);
     wains.position.set(0, 0.46, 0.035); w.add(wains);
     const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.09), goldMat);
@@ -2588,6 +2617,7 @@ function buildGrandHall(){
       if (axis === "x") m.position.set(along, y, fixed + nSign * 0.07);
       else m.position.set(fixed + nSign * 0.07, y, along);
       grp.add(m);
+      m.userData.wall = true; GG.wallPick.push(m);   // arch pilasters / lintels occlude taps too
     };
     [g0 - 0.15, g1 + 0.15].forEach(edge => {
       mk(0.3, 3.06, 0.2, edge, 1.53, trimMat);
@@ -2711,6 +2741,7 @@ function buildGrandHall(){
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.58),
       new THREE.MeshStandardMaterial({ map: plaqueTex(txt), roughness: 0.9 }));
     m.position.set(x, y, z); m.rotation.y = rotY; grp.add(m);
+    m.userData.wall = true; GG.wallPick.push(m);
   };
   plaque("NORTH GALLERY", 0, 3.86, -5 + 0.07, 0);
   plaque("SOUTH GALLERY", 0, 3.86, 5 - 0.07, Math.PI);
@@ -2806,7 +2837,7 @@ function buildGrandScene(){
   scene.background = new THREE.Color(0x171310);
   scene.fog = new THREE.Fog(0x171310, 30, 115);
   GG.scene = scene;
-  GG.doorPick = [];
+  GG.doorPick = []; GG.wallPick = [];
   scene.add(buildGrandHall());
   GG.hangGroup = new THREE.Group();
   scene.add(GG.hangGroup);
@@ -2816,7 +2847,16 @@ function buildGrandScene(){
     ggStops = buildGrandStops(); ggView = 0; ggNear = -1; ggLastStop = -1; ggGlide = null;
     GG.pos.copy(ggStops[0].pos); GG.yaw = ggStops[0].yaw; GG.pitch = ggStops[0].pitch;
     GG.camera.position.copy(GG.pos); GG.camera.rotation.set(GG.pitch, GG.yaw, 0);
-  } else snapGrandCam(true);
+  } else {
+    /* first build while in Arrange: start from the same wall view the
+       old snap used, but as the shared free camera — from here on no
+       mode switch, wall pick, hang or take-down ever moves it again */
+    const t = ggEditCamTarget();
+    GG.pos.copy(t.pos); GG.pos.y = GG_EYE;
+    GG.yaw = wallYaw(ggWall); GG.pitch = -0.02; GG.camAnim = null;
+    GG.lookCur.copy(t.look);
+    GG.camera.position.copy(GG.pos); GG.camera.rotation.set(GG.pitch, GG.yaw, 0);
+  }
   refreshGrandHud();
   syncGGChrome();
 }
@@ -2877,7 +2917,12 @@ function setGGWall(w){
   ggWall = w;
   const s1 = $("#ggWallSel");
   if (s1) s1.value = w;
-  if (GG && GG.built && ggMode === "edit"){ snapGrandCam(false); syncGGChrome(); }
+  /* Picking a wall NEVER moves the camera. It used to snap to a preset
+     straight-on viewpoint of that wall — the "auto lock back to the
+     centre of the room" in his screen recording. The wall picker now
+     only names the wall Arrange is working with; where he stands and
+     where he's looking stay exactly as they were. */
+  if (GG && GG.built) syncGGChrome();
 }
 function selectHang(idx){
   ggSelIdx = idx;
@@ -2911,30 +2956,37 @@ function setGGMode(m){
   document.querySelectorAll("#ggModeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m ? "true" : "false"));
   syncGGChrome();
   if (!GG || !GG.built) return;
+  /* Switching modes NEVER moves the camera and never takes a control
+     away: one free camera (GG.pos / yaw / pitch) serves both modes, the
+     joystick and drag-look stay live in both, and pieces can be dragged
+     in both. Arrange only adds the selection panel and the wall picker.
+     (Walk used to glide back to the atrium stop and Arrange used to
+     snap to a preset wall view — both read as the app teleporting him
+     and locking his controls.) */
+  ggGlide = null;
   if (m === "walk"){
-    ggStops = buildGrandStops(); ggView = 0; ggNear = -1; ggLastStop = -1;
-    ggGlideTo(ggStops[0].pos, ggStops[0].yaw, ggStops[0].pitch, false);
+    ggStops = buildGrandStops(); ggNear = -1; ggLastStop = -1;
     refreshGrandHud();
   } else {
-    ggGlide = null;
-    snapGrandCam(false);
     renderSelPanel();
   }
 }
 function syncGGChrome(){
   const walk = ggMode === "walk";
   $("#ggWallSel").classList.toggle("hidden", walk);
-  $("#gJoy").classList.toggle("hidden", !walk);
+  /* The joystick is NEVER hidden in the Grand Gallery — Arrange used to
+     take it away entirely, which is what left him frozen after a hang. */
+  $("#gJoy").classList.remove("hidden");
   $("#gHint").textContent = walk
-    ? "Joystick to walk · drag to look · tap a framed piece to inspect it up close · rooms connect through the archways · the atrium door takes you back"
-    : "Hold a piece down to pick it up, then drag it along the wall · tap a selected piece again to inspect it — Take down lives there";
+    ? "Joystick to walk · drag to look · drag a framed piece to slide it along its wall · tap a piece to inspect it · the atrium door takes you back"
+    : "Joystick to walk · drag to look · drag a piece along its wall to place it · tap a selected piece again to inspect it — Take down lives there";
   if (walk){ ggSel.classList.add("hidden"); refreshGrandHud(); }
   else {
-    /* in Arrange the HUD label names the wall you're facing */
+    /* in Arrange the HUD label names the wall you're working with */
     ggNow.textContent = "";
     ggNow.appendChild(document.createTextNode(MUSEUM_WALLS[ggWall].name));
     const sm = document.createElement("small");
-    sm.textContent = "Arrange — hold a piece to pick it up, drag to place it";
+    sm.textContent = "Arrange — drag a piece to place it, from right where you're standing";
     ggNow.appendChild(sm);
     renderSelPanel();
   }
@@ -2980,17 +3032,17 @@ function refreshGrandHud(){
   if (sub){ const sm = document.createElement("small"); sm.textContent = sub; ggNow.appendChild(sm); }
 }
 function grandTick(dt){
-  if (ggMode === "edit"){
-    if (GG.camAnim){
-      const a = GG.camAnim; a.t += dt;
-      const k = Math.min(1, a.t / a.dur), e = k * k * (3 - 2 * k);
-      GG.camera.position.lerpVectors(a.fp, a.tp, e);
-      GG.lookCur.lerpVectors(a.fl, a.tl, e);
-      if (k >= 1) GG.camAnim = null;
-    }
-    GG.camera.lookAt(GG.lookCur);
-    return;
-  }
+  /* ONE free camera for BOTH modes: position and heading live in
+     GG.pos / GG.yaw / GG.pitch and nothing else ever writes the camera.
+     Arrange used to run a separate fixed camera (position + lookAt a
+     preset wall point, no movement input at all) — that was the frozen,
+     locked-to-the-wall-centre state. Now walking, looking and piece
+     dragging work identically in Arrange and Walk, and switching modes
+     mid-stand changes nothing about where you are or what you face:
+     Walk resumes from the exact spot Arrange left you, never from a
+     spawn point or the museum centre. The only camera moves left are
+     the ones he asks for: the joystick / keys, drag-look, and the
+     ‹ › stop arrows in Walk. */
   if (ggGlide){
     ggGlide.t += dt;
     const k = Math.min(1, ggGlide.t / ggGlide.dur), e = k * k * (3 - 2 * k);
@@ -3018,17 +3070,19 @@ function grandTick(dt){
   }
   GG.camera.position.copy(GG.pos);
   GG.camera.rotation.set(GG.pitch, GG.yaw, 0);
-  let best = 0, bd = Infinity;
-  ggStops.forEach((s, i) => { const d = GG.pos.distanceToSquared(s.pos); if (d < bd){ bd = d; best = i; } });
-  ggView = best;
-  let near = -1, nd = 1.35 * 1.35;
-  HANGINGS.forEach((h, i) => {
-    if (!ggStopPoses[i]) return;
-    const d = GG.pos.distanceToSquared(ggStopPoses[i]);
-    if (d < nd){ nd = d; near = i; }
-  });
-  if (near !== ggNear){ ggNear = near; refreshGrandHud(); }
-  else if (best !== ggLastStop){ ggLastStop = best; refreshGrandHud(); }
+  if (ggMode === "walk"){
+    let best = 0, bd = Infinity;
+    ggStops.forEach((s, i) => { const d = GG.pos.distanceToSquared(s.pos); if (d < bd){ bd = d; best = i; } });
+    ggView = best;
+    let near = -1, nd = 1.35 * 1.35;
+    HANGINGS.forEach((h, i) => {
+      if (!ggStopPoses[i]) return;
+      const d = GG.pos.distanceToSquared(ggStopPoses[i]);
+      if (d < nd){ nd = d; near = i; }
+    });
+    if (near !== ggNear){ ggNear = near; refreshGrandHud(); }
+    else if (best !== ggLastStop){ ggLastStop = best; refreshGrandHud(); }
+  }
   /* walk into the atrium door and you're back in the main hall */
   if (!ggGlide && !gTeleporting && GG.pos.z > 4.1 && Math.abs(GG.pos.x + 4.35) < 0.85) teleportTo("main");
 }
@@ -3048,93 +3102,114 @@ function startGrandLoop(){
 }
 
 /* ---------- grand input: arrange drag / walk drag-look + tap ---------- */
-function ggRaycastHang(e){
+/* Every museum raycast is occlusion-correct: walls, archways and
+   plaques are in the test set alongside the pieces and the door, and
+   only the CLOSEST hit along the ray counts. The old door test raycast
+   the door meshes alone with an endless ray and no occlusion, so
+   tapping ANY wall whose sight-line eventually crossed the return
+   door — through an archway, across the atrium, from another wing —
+   teleported him back to the main hall. Hard rule: a zone changes
+   only by walking through the door, or by a tap that lands on the
+   door itself with nothing in front of it. A wall tap does nothing. */
+function ggFirstHit(e){
   const r = GG.renderer.domElement.getBoundingClientRect();
   const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const rc = new THREE.Raycaster();
   rc.setFromCamera(nd, GG.camera);
-  const hit = rc.intersectObjects(GG.pick, false)[0];
+  return rc.intersectObjects(GG.pick.concat(GG.wallPick || []), false)[0] || null;
+}
+function ggRaycastHang(e){
+  const hit = ggFirstHit(e);
   return hit && typeof hit.object.userData.hang === "number" ? hit.object.userData.hang : -1;
 }
 function ggRaycastDoor(e){
   if (!GG.doorPick || !GG.doorPick.length) return false;
-  const r = GG.renderer.domElement.getBoundingClientRect();
-  const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  const rc = new THREE.Raycaster();
-  rc.setFromCamera(nd, GG.camera);
-  return !!rc.intersectObjects(GG.doorPick, false)[0];
+  const hit = ggFirstHit(e);
+  return !!(hit && hit.object.userData.returnDoor);
 }
 function attachGrandInput(cv){
   let edrag = null, wdrag = null;
   const ray = new THREE.Raycaster(), hitP = new THREE.Vector3();
-  /* Arrange mode is hold-to-drag: a plain tap selects (and a tap on the
-     already-selected piece inspects it), but a piece only starts moving
-     once it has been held down for a beat — so a tap never shoves a piece
-     around by accident the way the old instant-drag did. When the hold
-     lands, the grab offset is captured so the piece doesn't snap its
-     centre to your finger; it moves with the point you actually grabbed. */
+  /* Press-and-drag a piece (touch and mouse alike, via pointer
+     events): grab a piece and slide it along its wall to the exact spot
+     you want. Movement is what picks a piece up — the moment your finger
+     or mouse travels with it held down, it is yours and it follows. A
+     short hold-still also lifts it, for anyone who grabs first and moves
+     second. The previous hold-to-drag CANCELLED the pickup if the finger
+     moved before the hold timer landed — which is exactly how every
+     real touch drag starts, so on a phone a piece could never be moved
+     at all. A plain tap (down + up, barely any travel) still just
+     selects, and a tap on the already-selected piece still inspects it,
+     so a tap never shoves a piece around. The grab offset is captured
+     at pointerdown, so the piece never snaps its centre to your finger;
+     it moves with the point you actually grabbed. */
   function ggResetPieceScale(idx){
     if (GG && GG.hangGroup && GG.hangGroup.children[idx]) GG.hangGroup.children[idx].scale.setScalar(1);
   }
-  function ggArmDrag(ed){
-    if (edrag !== ed || ed.idx < 0 || ed.armed) return;
+  function ggCaptureOffset(ed, clientX, clientY){
     const h = HANGINGS[ed.idx];
     if (!h) return;
     const r = cv.getBoundingClientRect();
-    const nd = new THREE.Vector2(((ed.lx - r.left) / r.width) * 2 - 1, -((ed.ly - r.top) / r.height) * 2 + 1);
+    const nd = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(nd, GG.camera);
     if (ray.ray.intersectPlane(wallPlane(h.wall), hitP)){
       const uy = pointToUY(h.wall, hitP);
-      ed.offU = h.u - uy.u; ed.offY = h.y - uy.y;
+      ed.offU = h.u - uy.u; ed.offY = h.y - uy.y; ed.hasOff = true;
     }
+  }
+  function ggLift(ed){
+    if (edrag !== ed || ed.idx < 0 || ed.armed) return;
     ed.armed = true;
     const mesh = GG && GG.hangGroup && GG.hangGroup.children[ed.idx];
     if (mesh) mesh.scale.setScalar(1.045);   // the piece lifts a touch — you know you've got it
     if (navigator.vibrate){ try { navigator.vibrate(12); } catch (err){} }
   }
+  function ggMovePiece(ed, e){
+    const h = HANGINGS[ed.idx];
+    if (!h) return;
+    const r = cv.getBoundingClientRect();
+    const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(nd, GG.camera);
+    if (ray.ray.intersectPlane(wallPlane(h.wall), hitP)){
+      const uy = pointToUY(h.wall, hitP);
+      h.u = uy.u + ed.offU; h.y = uy.y + ed.offY;
+      clampHang(h);
+      moveHangMesh(ed.idx);
+      ed.dragging = true;
+    }
+  }
+  /* Unified in BOTH modes, from wherever he's standing: pointerdown on
+     a framed piece starts a potential piece-drag; pointerdown anywhere
+     else starts drag-look. So a just-hung piece is grabbable the second
+     it lands — Walk included — and looking around never needs a mode
+     switch either. */
   cv.addEventListener("pointerdown", e => {
     gFocus = "grand";
     if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err){} }
-    if (ggMode === "edit"){
-      const idx = ggRaycastHang(e);
-      edrag = { idx, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY,
-                armed: false, dragging: false, wasSel: idx >= 0 && idx === ggSelIdx,
-                offU: 0, offY: 0, timer: 0 };
-      if (idx >= 0){
-        selectHang(idx);
-        const ed = edrag;
-        ed.timer = setTimeout(() => ggArmDrag(ed), 360);
-      }
+    if ((edrag && e.pointerId !== edrag.pid) || (wdrag && e.pointerId !== wdrag.pid)) return;   // a second finger never hijacks a gesture in progress
+    const idx = ggRaycastHang(e);
+    if (idx >= 0){
+      edrag = { idx, pid: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY,
+                armed: false, dragging: false, wasSel: idx === ggSelIdx,
+                offU: 0, offY: 0, hasOff: false, timer: 0 };
+      selectHang(idx);
+      ggCaptureOffset(edrag, e.clientX, e.clientY);
+      const ed = edrag;
+      ed.timer = setTimeout(() => ggLift(ed), 220);   // hold-still lifts it too — but moving lifts it sooner
     } else {
-      wdrag = { lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 };
+      wdrag = { pid: e.pointerId, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 };
     }
   });
   cv.addEventListener("pointermove", e => {
-    if (ggMode === "edit"){
-      if (!edrag) return;
+    if (edrag && e.pointerId === edrag.pid){
       edrag.lx = e.clientX; edrag.ly = e.clientY;
-      if (!edrag.armed){
-        /* travelling before the hold lands cancels the pickup — that
-           finger was on its way somewhere, not holding the piece */
-        if (edrag.timer && Math.hypot(e.clientX - edrag.sx, e.clientY - edrag.sy) > 14){
-          clearTimeout(edrag.timer); edrag.timer = 0;
-        }
-        return;
-      }
-      if (edrag.idx < 0) return;
-      const h = HANGINGS[edrag.idx];
-      if (!h) return;
-      const r = cv.getBoundingClientRect();
-      const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(nd, GG.camera);
-      if (ray.ray.intersectPlane(wallPlane(h.wall), hitP)){
-        const uy = pointToUY(h.wall, hitP);
-        h.u = uy.u + edrag.offU; h.y = uy.y + edrag.offY;
-        clampHang(h);
-        moveHangMesh(edrag.idx);
-        edrag.dragging = true;
-      }
-    } else if (wdrag){
+      /* travelling while held down IS the drag: pick the piece up on the
+         spot and follow — never cancel the pickup for moving "too soon" */
+      if (!edrag.dragging && Math.hypot(e.clientX - edrag.sx, e.clientY - edrag.sy) <= 9) return;
+      if (edrag.timer){ clearTimeout(edrag.timer); edrag.timer = 0; }
+      if (!edrag.armed) ggLift(edrag);
+      ggMovePiece(edrag, e);
+    } else if (wdrag && e.pointerId === wdrag.pid){
       const dx = e.clientX - wdrag.lx, dy = e.clientY - wdrag.ly;
       wdrag.lx = e.clientX; wdrag.ly = e.clientY;
       wdrag.moved += Math.abs(dx) + Math.abs(dy);
@@ -3146,38 +3221,36 @@ function attachGrandInput(cv){
     }
   });
   cv.addEventListener("pointerup", e => {
-    if (ggMode === "edit"){
-      if (!edrag) return;
+    if (edrag && e.pointerId === edrag.pid){
       const ed = edrag;
       edrag = null;
       if (ed.timer) clearTimeout(ed.timer);
       if (ed.armed) ggResetPieceScale(ed.idx);
       if (ed.dragging) saveState();
       else if (ed.armed){ /* picked it up and set it straight back down — nothing moved */ }
-      else if (ed.idx < 0) selectHang(-1);
-      /* tapping the piece that's already selected pops it out to inspect —
-         first tap still just selects, holds still just arrange */
-      else if (ed.wasSel) openHanging(ed.idx);
-    } else {
-      if (!wdrag) return;
+      /* a plain tap on a piece: in Walk it pops out to inspect; in
+         Arrange the first tap selects and a tap on the selected piece
+         inspects — drags in either mode just arrange */
+      else if (ggMode === "walk" || ed.wasSel) openHanging(ed.idx);
+      return;
+    }
+    if (wdrag && e.pointerId === wdrag.pid){
       const wasTap = wdrag.moved <= 7 && performance.now() - wdrag.t < 450;
       wdrag = null;
       if (wasTap){
         if (ggRaycastDoor(e)){ teleportTo("main"); return; }
-        const idx = ggRaycastHang(e);
-        if (idx < 0) return;
-        /* one tap on the frame itself pops it out, wherever you're standing */
-        openHanging(idx);
+        if (ggMode === "edit") selectHang(-1);
       }
     }
   });
-  cv.addEventListener("pointercancel", () => {
-    if (edrag){
+  cv.addEventListener("pointercancel", e => {
+    if (edrag && (!e || e.pointerId === edrag.pid)){
       if (edrag.timer) clearTimeout(edrag.timer);
       if (edrag.armed) ggResetPieceScale(edrag.idx);
+      if (edrag.dragging) saveState();
       edrag = null;
     }
-    wdrag = null;
+    if (wdrag && (!e || e.pointerId === wdrag.pid)) wdrag = null;
   });
 }
 document.querySelectorAll("#ggModeSeg button").forEach(b => b.addEventListener("click", () => { gFocus = "grand"; setGGMode(b.dataset.m); }));
@@ -3252,6 +3325,7 @@ function hangableEntries(){
   return entries;
 }
 $("#ggHangBtn").addEventListener("click", () => {
+  ggHangReturnMode = ggMode;
   /* Default the picker's wall to where you're actually standing: in Walk
      mode the Arrange wall (ggWall) is whatever was picked last, so a card
      hung while standing in the North Gallery used to land back in the
@@ -3289,31 +3363,75 @@ $("#hangRows").addEventListener("click", e => {
   if (!b) return;
   const en = hangEntriesCache[parseInt(b.dataset.hangentry, 10)];
   if (!en) return;
-  /* the wall chosen in the picker is the wall it hangs on — and Arrange
-     faces that same wall afterwards, so the piece is right in front of you */
+  /* the wall chosen in the picker is the wall it hangs on */
   const hs = $("#hangWallSel");
   const wall = (hs && MUSEUM_WALLS[hs.value]) ? hs.value : ggWall;
   const h = { ids: en.ids.slice(), wall, u: 0.5, y: 2.1, size: "medium" };
-  /* step along the wall until the new piece clears everything already
-     there — width-aware, so the second, third, fourth card hang side by
-     side instead of landing on top of the first */
+  /* Land it where he's LOOKING: cast the view-centre ray onto the chosen
+     wall and start from that exact spot, so the piece appears in front
+     of him — not at a fixed wall centre he may not be facing. (Falls
+     back to mid-wall when he isn't facing that wall at all.) */
+  if (GG && GG.built && GG.camera){
+    try {
+      const rc = new THREE.Raycaster(), hitP = new THREE.Vector3();
+      rc.setFromCamera(new THREE.Vector2(0, 0), GG.camera);
+      if (rc.ray.intersectPlane(wallPlane(wall), hitP)){
+        const uy = pointToUY(wall, hitP);
+        h.u = uy.u; h.y = uy.y;
+      }
+    } catch (err){}
+  }
+  clampHang(h);
+  /* Then clear whatever is already hanging there — real rectangle
+     overlap against every piece on the wall (the old check compared
+     centre points with a fixed 0.6 m height window, so a piece at a
+     different height landed exactly on top of an existing one, hidden
+     behind it). Search nearest-first: sideways both ways, then a row
+     up / down, until the new piece sits fully beside the others. */
   const wdef = MUSEUM_WALLS[wall], wlen = wdef.to - wdef.from;
-  const du = Math.min(0.46, (hangSize(h).w + 0.3) / wlen);
-  let guard = 0;
-  while (guard++ < 60 && HANGINGS.some(o => o.wall === wall && Math.abs(o.y - h.y) < 0.6 && Math.abs(o.u - h.u) < du)){
-    h.u += du * 0.9;
-    if (h.u > 1 - du / 2){ h.u = du / 2; h.y = Math.max(1.1, h.y - 1.0); }
+  const sz = hangSize(h);
+  const stepU = Math.min(0.46, (sz.w + 0.3) / wlen), stepY = sz.h + 0.3;
+  const overlaps = (u, y) => HANGINGS.some(o => {
+    if (o.wall !== wall) return false;
+    const os = hangSize(o);
+    return Math.abs(o.u - u) * wlen < (os.w + sz.w) / 2 + 0.18 && Math.abs(o.y - y) < (os.h + sz.h) / 2 + 0.18;
+  });
+  if (overlaps(h.u, h.y)){
+    const baseU = h.u, baseY = h.y;
+    let placed = false;
+    outer:
+    for (let row = 0; row < 3 && !placed; row++){
+      const dys = row === 0 ? [0] : [row * stepY, -row * stepY];
+      for (const dy of dys){
+        for (let k = 1; k <= 8; k++){
+          for (const sgn of [1, -1]){
+            const cand = { ids: h.ids, wall, u: baseU + sgn * k * stepU, y: baseY + dy, size: h.size };
+            clampHang(cand);
+            if (!overlaps(cand.u, cand.y)){ h.u = cand.u; h.y = cand.y; placed = true; break outer; }
+          }
+        }
+      }
+    }
   }
   clampHang(h);
   HANGINGS.push(h);
   saveState();
   $("#hangScrim").classList.remove("open");
-  if (ggWall !== wall) setGGWall(wall);
-  if (ggMode !== "edit") setGGMode("edit");
+  /* NO mode switch and NO camera move when a hang completes: he lands
+     back exactly where he was standing and looking, in the mode he
+     opened the picker from, joystick and look controls live, the new
+     piece selected and grabbable at once. (This used to force Arrange
+     + snap the camera to a preset wall view — the freeze in his
+     recording.) ggWall quietly follows the hang wall for the panel. */
+  ggWall = wall;
+  const s1 = $("#ggWallSel"); if (s1) s1.value = wall;
+  const backMode = ggHangReturnMode; ggHangReturnMode = null;
+  if (backMode && backMode !== ggMode) setGGMode(backMode);   // setGGMode never moves the camera
   buildGrandHangings();
   selectHang(HANGINGS.length - 1);
   renderGrandList();
-  toast("Hung on the " + MUSEUM_WALLS[h.wall].name + " wall — hold it down and drag it into place");
+  syncGGChrome();
+  toast("Hung on the " + MUSEUM_WALLS[h.wall].name + " — drag it to slide it into place, or just keep walking");
 });
 
 /* ---------- hung-pieces list under the stage ---------- */
