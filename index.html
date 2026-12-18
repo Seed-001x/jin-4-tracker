@@ -2224,11 +2224,19 @@ const GG_ROOMS = {
   east:   { x1: 9, z1: -5, x2: 17, z2: 5 },
   west:   { x1: -17, z1: -5, x2: -9, z2: 5 }
 };
-/* Walkable ground = the five rooms plus the four corridors between them. */
+/* Walkable ground = the five rooms plus the four corridors between them.
+   The corridor rects deliberately OVERLAP the rooms they join by 1.4 at each
+   end. ggWalkFree shrinks every rect by the body margin (0.55) on all sides,
+   so two rects that merely touch edge-to-edge leave a 1.1-wide dead band at
+   the seam that no step can cross — an invisible wall in every archway.
+   Overlapping by more than twice the margin keeps the margin-shrunk rects
+   overlapping too, so the union stays connected. The extensions add no new
+   ground: each one lies inside the room it reaches into (the corridor's
+   cross-range sits well within that room's span). */
 const GG_WALK = [
   GG_ROOMS.atrium, GG_ROOMS.north, GG_ROOMS.south, GG_ROOMS.east, GG_ROOMS.west,
-  { x1: -1.5, z1: -7, x2: 1.5, z2: -5 }, { x1: -1.5, z1: 5, x2: 1.5, z2: 7 },
-  { x1: 7, z1: -1.5, x2: 9, z2: 1.5 }, { x1: -9, z1: -1.5, x2: -7, z2: 1.5 }
+  { x1: -1.5, z1: -8.4, x2: 1.5, z2: -3.6 }, { x1: -1.5, z1: 3.6, x2: 1.5, z2: 8.4 },
+  { x1: 5.6, z1: -1.5, x2: 10.4, z2: 1.5 }, { x1: -10.4, z1: -1.5, x2: -5.6, z2: 1.5 }
 ];
 /* Furniture you can't walk through: atrium columns + benches. */
 const GG_BLOCKS = [
