@@ -2443,15 +2443,21 @@ function walkStep(st, mx, mz, yaw, dt, speed, direct){
   return st;
 }
 function walkBob(st, moved, dt, running){
-  st.phase += moved * (running ? 3.1 : 3.9);
+  /* the bob is deliberately faint now: the old stride amplitude (3.4 cm
+     walking, 5 cm running, with a strong roll) jolted the view on every
+     step. This keeps a whisper of life in the camera — about a third of
+     the height, a sixth of the roll, eased in and out more gently — so
+     the view stays essentially steady on foot and at a run, in all
+     three walkable worlds (this one function drives every zone). */
+  st.phase += moved * (running ? 2.6 : 3.2);
   let target = 0;
   if (!REDUCED && moved > 0.00005 && dt > 0)
-    target = Math.min(1, (moved / dt) / 4.2) * (running ? 0.05 : 0.034);
-  st.amp += (target - st.amp) * Math.min(1, dt * 6.5);
+    target = Math.min(1, (moved / dt) / 4.2) * (running ? 0.016 : 0.010);
+  st.amp += (target - st.amp) * Math.min(1, dt * 4.5);
   if (st.amp < 0.0004 && !target) st.amp = 0;
   st.cam[0] = Math.sin(st.phase * 2) * st.amp;
-  st.cam[1] = Math.sin(st.phase * 2 + 0.7) * st.amp * 0.14;
-  st.cam[2] = Math.sin(st.phase) * st.amp * 0.38;
+  st.cam[1] = Math.sin(st.phase * 2 + 0.7) * st.amp * 0.10;
+  st.cam[2] = Math.sin(st.phase) * st.amp * 0.16;
 }
 function glideTo(pos, yaw, pitch, instant){
   if (!G) return;
@@ -6218,7 +6224,7 @@ function buildKonohaWorld(){
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, kvCoarse ? 1.25 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.16;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;   // shadows re-render only when the sun's anchor cell moves (see konohaTick)
@@ -6281,20 +6287,56 @@ function konohaGroundTexture(){
       x.restore();
     };
     pocket(-34, -4, 13, 11); pocket(-48, 8, 11, 9); pocket(67, 50, 6, 12); pocket(-46, -16, 12, 10); pocket(44, 36, 17, 13);
-    /* streets: lighter worn earth with a painted stone edge */
+    /* streets: real stone paving, not a painted slab — a dirt shoulder
+       first, then a field of individual slabs with jittered warm-stone
+       tones and dark seams between them, a double row of darker border
+       stones along each edge, and a worn lighter track down the middle
+       where the village traffic actually goes */
     const street = (x0, z0, x1, z1) => {
-      x.fillStyle = "#B3986B"; x.fillRect(X(x0), Y(z0), RW(x1 - x0), RH(z1 - z0));
-      x.fillStyle = "rgba(255,240,200,.07)"; x.fillRect(X(x0), Y(z0), RW(x1 - x0), RH(z1 - z0));
-      x.strokeStyle = "rgba(84,62,34,.5)"; x.lineWidth = 5;
-      x.strokeRect(X(x0), Y(z0), RW(x1 - x0), RH(z1 - z0));
-      x.strokeStyle = "rgba(96,72,40,.13)"; x.lineWidth = 3;
-      const horiz = (x1 - x0) > (z1 - z0);
-      for (let d = 1.2; d < (horiz ? z1 - z0 : x1 - x0); d += 2.4){
-        x.beginPath();
-        if (horiz){ x.moveTo(X(x0), Y(z0 + d)); x.lineTo(X(x1), Y(z0 + d)); }
-        else { x.moveTo(X(x0 + d), Y(z0)); x.lineTo(X(x0 + d), Y(z1)); }
-        x.stroke();
+      const mx = w / 176, mz = h / 168;
+      /* the dirt/sand shoulder the paving sits in */
+      x.fillStyle = "#B0925E";
+      x.fillRect(X(x0) - 0.55 * mx, Y(z0) - 0.55 * mz, RW(x1 - x0) + 1.1 * mx, RH(z1 - z0) + 1.1 * mz);
+      for (let i = 0; i < 130; i++){
+        x.fillStyle = rnd() < 0.5 ? "rgba(120,94,52,.14)" : "rgba(232,208,160,.12)";
+        x.beginPath(); x.arc(X(x0) - 0.55 * mx + rnd() * (RW(x1 - x0) + 1.1 * mx), Y(z0) - 0.55 * mz + rnd() * (RH(z1 - z0) + 1.1 * mz), 1.5 + rnd() * 3.5, 0, Math.PI * 2); x.fill();
       }
+      /* seam bed, then the slabs themselves */
+      const px0 = X(x0), py0 = Y(z0), pw = RW(x1 - x0), ph = RH(z1 - z0);
+      x.fillStyle = "#6E5636"; x.fillRect(px0, py0, pw, ph);
+      const horiz = pw > ph;
+      const seam = Math.max(1.4, mx * 0.13);
+      const rowStep = (horiz ? mz : mx) * 2.1, colStep = (horiz ? mx : mz) * 2.7;
+      const rows = Math.max(1, Math.round((horiz ? ph : pw) / rowStep));
+      const rh2 = (horiz ? ph : pw) / rows;
+      for (let r = 0; r < rows; r++){
+        const off = (r % 2) * colStep * 0.5;
+        for (let cxp = -off; cxp < (horiz ? pw : ph); cxp += colStep){
+          const l = 55 + rnd() * 13, hue = 33 + rnd() * 8;
+          x.fillStyle = "hsl(" + hue + "," + (20 + rnd() * 9) + "%," + l + "%)";
+          if (horiz) x.fillRect(px0 + cxp + seam / 2, py0 + r * rh2 + seam / 2, colStep - seam, rh2 - seam);
+          else x.fillRect(px0 + r * rh2 + seam / 2, py0 + cxp + seam / 2, rh2 - seam, colStep - seam);
+          if (rnd() < 0.3){   /* a chipped corner or a darker worn patch on some slabs */
+            x.fillStyle = "rgba(88,64,34,.13)";
+            if (horiz) x.fillRect(px0 + cxp + seam / 2, py0 + r * rh2 + seam / 2, (colStep - seam) * (0.3 + rnd() * 0.4), rh2 - seam);
+            else x.fillRect(px0 + r * rh2 + seam / 2, py0 + cxp + seam / 2, rh2 - seam, (colStep - seam) * (0.3 + rnd() * 0.4));
+          }
+        }
+      }
+      /* border stones: a defined edge row, darker and smaller than the field slabs */
+      x.fillStyle = "#7D6742";
+      const bs = Math.max(2.2, mx * 0.5);
+      if (horiz){
+        for (let bx = px0; bx < px0 + pw; bx += bs + seam * 0.7){ x.fillRect(bx, py0 + 1, bs, bs * 0.8); x.fillRect(bx, py0 + ph - 1 - bs * 0.8, bs, bs * 0.8); }
+      } else {
+        for (let by = py0; by < py0 + ph; by += bs + seam * 0.7){ x.fillRect(px0 + 1, by, bs * 0.8, bs); x.fillRect(px0 + pw - 1 - bs * 0.8, by, bs * 0.8, bs); }
+      }
+      x.strokeStyle = "rgba(70,50,24,.65)"; x.lineWidth = Math.max(1.6, mx * 0.16);
+      x.strokeRect(px0, py0, pw, ph);
+      /* the worn track down the middle */
+      x.fillStyle = "rgba(255,242,208,.07)";
+      if (horiz) x.fillRect(px0, py0 + ph * 0.34, pw, ph * 0.32);
+      else x.fillRect(px0 + pw * 0.34, py0, pw * 0.32, ph);
     };
     street(-6, -44, 6, 66);            /* main street, gate to plaza */
     street(-64, 15, 64, 21);           /* shopping cross street */
@@ -6318,15 +6360,41 @@ function konohaGroundTexture(){
         x.beginPath(); x.ellipse(pcx + Math.cos(a) * r * 1.62, pcy + Math.sin(a) * r, 12, 7, a, 0, Math.PI * 2); x.fill();
       }
     }
+    /* the fan's seams: concentric rings and radial joints cut through
+       the slabs, so the plaza reads as laid stone, not poured colour */
+    x.strokeStyle = "rgba(74,54,26,.42)"; x.lineWidth = Math.max(1.6, w / 176 * 0.15);
+    for (let r = 26; r < 185; r += 26){
+      x.beginPath(); x.ellipse(pcx, pcy, r * 1.62, r, 0, 0, Math.PI * 2); x.stroke();
+    }
+    x.beginPath();
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 11){
+      x.moveTo(pcx + Math.cos(a) * 20 * 1.62, pcy + Math.sin(a) * 20);
+      x.lineTo(pcx + Math.cos(a) * 176 * 1.62, pcy + Math.sin(a) * 176);
+    }
+    x.stroke();
     x.restore();
-    x.strokeStyle = "rgba(84,62,34,.5)"; x.lineWidth = 4;
+    x.strokeStyle = "rgba(70,50,24,.7)"; x.lineWidth = Math.max(2.4, w / 176 * 0.3);
     x.beginPath(); x.ellipse(X(0), Y(-35), RW(15), RH(9.5), 0, 0, Math.PI * 2); x.stroke();
-    /* wheel ruts down the main street */
-    x.strokeStyle = "rgba(96,72,40,.20)"; x.lineWidth = 6;
-    [-1.3, 1.3].forEach(off => {
-      x.beginPath(); x.moveTo(X(off), Y(64));
-      x.bezierCurveTo(X(off + 0.4), Y(34), X(off - 0.4), Y(4), X(off), Y(-42)); x.stroke();
-    });
+    x.strokeStyle = "rgba(125,103,66,.8)"; x.lineWidth = Math.max(1.6, w / 176 * 0.18);
+    x.beginPath(); x.ellipse(X(0), Y(-35), RW(15.7), RH(10.1), 0, 0, Math.PI * 2); x.stroke();
+    /* grass islands with a dirt rim, planted where the street trees
+       actually stand — the reference plaza breaks its paving with
+       green islands and puts the trees in them, not in the roadway */
+    const island = (cx, cz, rx, rz) => {
+      x.fillStyle = "#A08750";
+      x.beginPath(); x.ellipse(X(cx), Y(cz), RW(rx + 0.32), RH(rz + 0.32), 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "#6F9A4C";
+      x.beginPath(); x.ellipse(X(cx), Y(cz), RW(rx), RH(rz), 0, 0, Math.PI * 2); x.fill();
+      for (let i = 0; i < 90; i++){
+        x.fillStyle = ["rgba(96,128,58,.5)", "rgba(140,168,84,.45)", "rgba(62,94,40,.45)"][i % 3];
+        x.beginPath(); x.ellipse(X(cx) + (rnd() - 0.5) * RW(rx * 1.7), Y(cz) + (rnd() - 0.5) * RH(rz * 1.7), 2.5 + rnd() * 6, 2 + rnd() * 4, rnd() * 3, 0, Math.PI * 2); x.fill();
+      }
+      x.strokeStyle = "rgba(70,50,24,.4)"; x.lineWidth = 2;
+      x.beginPath(); x.ellipse(X(cx), Y(cz), RW(rx + 0.32), RH(rz + 0.32), 0, 0, Math.PI * 2); x.stroke();
+    };
+    [[3.9, 56], [-3.9, 50], [3.9, 40], [-3.9, 33], [3.9, 24], [-3.9, 10], [3.9, 3], [-3.9, -8], [3.9, -14], [-3.9, -30]]
+      .forEach(([ix, iz]) => island(ix, iz, 1.7, 1.55));
+    island(-7.5, -33, 2.3, 2.0); island(7.5, -33, 2.3, 2.0);
     /* the Naka River's sandy banks (the water itself is a mesh) */
     x.fillStyle = "#C9B184"; x.fillRect(X(71), Y(-10), RW(17), RH(76));
     for (let i = 0; i < 500; i++){
@@ -6385,7 +6453,7 @@ function buildKonohaScene(){
   const block = (x, z, hw, hd) => KV_BLOCKS.push({ x, z, hw, hd });
   /* painted contact shadow — the games bake most street shadow in */
   const blobGeo = new THREE.PlaneGeometry(1, 1);
-  const blobMat = new THREE.MeshBasicMaterial({ color: 0x33270F, transparent: true, opacity: 0.17, depthWrite: false });
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x33270F, transparent: true, opacity: 0.23, depthWrite: false });
   const blob = (x, z, w, d) => {
     const m = new THREE.Mesh(blobGeo, blobMat);
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); m.scale.set(w, d, 1);
@@ -6433,6 +6501,13 @@ function buildKonohaScene(){
     };
     win(58, 66, v % 3 === 0); win(w - 132, 66, v % 2 === 0);
     win(58, h * 0.6, false); win(w - 132, h * 0.6, v % 4 === 1);
+    /* weather streaks bleeding down from the sills, and shade pooling
+       at the wall's foot — the painted AO that grounds the box */
+    x.fillStyle = "rgba(110,84,50,.13)";
+    [58, w - 132].forEach(wx => { x.fillRect(wx + 8, 66 + 96, 12, 90 + (v % 3) * 30); x.fillRect(wx + 8, h * 0.6 + 96, 12, 60); });
+    const bg2 = x.createLinearGradient(0, h - 110, 0, h);
+    bg2.addColorStop(0, "rgba(70,48,22,0)"); bg2.addColorStop(1, "rgba(70,48,22,.30)");
+    x.fillStyle = bg2; x.fillRect(0, h - 110, w, 110);
     /* the door, centered, with its frame, step shade and a hanging lamp dot */
     x.fillStyle = ink; x.fillRect(w / 2 - 47, h - 178, 94, 178);
     x.fillStyle = "#8A6238"; x.fillRect(w / 2 - 41, h - 172, 82, 172);
@@ -6445,20 +6520,34 @@ function buildKonohaScene(){
     if (v % 3 === 2){ x.fillStyle = "rgba(120,95,60,.16)"; x.fillRect(w * 0.62, h * 0.2, 60, 120); }  // a patch/stain
   });
   const roofTexBase = canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = "#D8D2C6"; x.fillRect(0, 0, w, h);
-    const rows = 6, rh = h / rows;
+    /* standing-seam metal roofing, the reference's layered rust-red
+       roofs: long panels running down the slope, each with a raised
+       seam (dark groove + light catch), horizontal lap joints where
+       one sheet ends and the next begins, per-panel tonal jitter and
+       a few weather streaks. Painted in near-grey so the material
+       tint does the colour — rust-red, blue-grey or teal. */
+    x.fillStyle = "#CFC8BC"; x.fillRect(0, 0, w, h);
+    const panelW = 32, rows = 3, rh = h / rows;
     for (let r = 0; r < rows; r++){
-      const y0 = r * rh, off = (r % 2) * 21;
-      for (let cx = -1; cx < 7; cx++){
-        const cxp = cx * 42 + off;
-        const g = x.createLinearGradient(cxp, 0, cxp + 42, 0);
-        g.addColorStop(0, "#8F887C"); g.addColorStop(0.3, "#EAE4D6"); g.addColorStop(0.55, "#F6F1E6"); g.addColorStop(1, "#7E776C");
-        x.fillStyle = g;
-        x.beginPath(); x.arc(cxp + 21, y0 + rh + 4, 21, Math.PI, 0); x.fill();
-        x.fillRect(cxp, y0 + rh - 3, 42, 5);
+      const y0 = r * rh, off = (r % 2) * (panelW / 2);
+      for (let cx = -1; cx < w / panelW + 1; cx++){
+        const cxp = cx * panelW + off;
+        const l = 74 + rnd() * 10;
+        x.fillStyle = "hsl(36,7%," + l + "%)"; x.fillRect(cxp, y0, panelW, rh);
+        const g = x.createLinearGradient(cxp, 0, cxp + panelW, 0);
+        g.addColorStop(0, "rgba(60,48,36,.28)"); g.addColorStop(0.16, "rgba(255,255,255,.13)");
+        g.addColorStop(0.5, "rgba(255,255,255,0)"); g.addColorStop(0.88, "rgba(60,48,36,.10)"); g.addColorStop(1, "rgba(40,30,20,.34)");
+        x.fillStyle = g; x.fillRect(cxp, y0, panelW, rh);
+        x.fillStyle = "rgba(42,26,18,.8)"; x.fillRect(cxp + panelW - 2.4, y0, 2.4, rh);   // the seam groove
+        x.fillStyle = "rgba(255,252,244,.4)"; x.fillRect(cxp + panelW - 4.4, y0, 1.8, rh); // its light catch
+        if (rnd() < 0.4){   /* a weather streak bleeding down one panel */
+          x.fillStyle = "rgba(96,66,40,.13)";
+          x.fillRect(cxp + 5 + rnd() * 16, y0, 3.5, rh * (0.4 + rnd() * 0.6));
+        }
       }
-      x.fillStyle = "rgba(42,26,18,.75)"; x.fillRect(0, y0 + rh - 2.5, w, 2.8);   // ink line per tile row
-      x.fillStyle = "rgba(255,255,255,.18)"; x.fillRect(0, y0 + 1.5, w, 2);
+      x.fillStyle = "rgba(42,26,18,.78)"; x.fillRect(0, y0 + rh - 3, w, 3);        // the lap joint's shadow
+      x.fillStyle = "rgba(255,255,255,.22)"; x.fillRect(0, y0 + rh, w, 2);         // the next sheet's lit edge
+      x.fillStyle = "rgba(60,44,28,.16)"; x.fillRect(0, y0 + rh - 9, w, 6);        // grime gathering above the joint
     }
   });
   const stoneTexBase = canvasTex(512, 512, (x, w, h) => {
@@ -6571,7 +6660,7 @@ function buildKonohaScene(){
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
   scene.add(sky);
   scene.add(new THREE.HemisphereLight(0xBFE3F2, 0xC4A878, 0.95));
-  const sun = new THREE.DirectionalLight(0xFFE3B3, 1.6);
+  const sun = new THREE.DirectionalLight(0xFFE0AC, 1.95);
   sun.position.set(26, 36, 74);
   sun.castShadow = true;
   sun.shadow.mapSize.set(KV.coarse ? 1024 : 2048, KV.coarse ? 1024 : 2048);
@@ -6585,7 +6674,7 @@ function buildKonohaScene(){
      shadows of its own. Carving only reads as carving when light rakes
      across it — this is what throws the faces' brows, noses and hair
      into relief instead of washing them flat from the front. */
-  const rake = new THREE.DirectionalLight(0xFFE8C4, 0.55);
+  const rake = new THREE.DirectionalLight(0xFFE8C4, 0.7);
   rake.position.set(-38, 26, -16);
   rake.target.position.set(0, 20, -58);
   scene.add(rake); scene.add(rake.target);
@@ -6656,42 +6745,83 @@ function buildKonohaScene(){
      face with hard carved line work reads as the monument, where the
      sculpted-primitive reliefs never did — and it costs one plane
      instead of ~160 meshes. ---- */
-  const cliffTexBase = canvasTex(1024, 512, (x, w, h) => {
-    const bands = ["#BE5E27", "#D2732F", "#AE5222", "#DE8F45", "#C4672F", "#9C4A20", "#D37F3C", "#BE5E27"];
+  const cliffTexBase = canvasTex(KV.coarse ? 1024 : 2048, KV.coarse ? 512 : 1024, (x, w, h) => {
+    /* a real rock face, not one flat orange band: uneven strata of
+       warm saturated rust-orange, each layer with a sunlit lip on its
+       top edge and a deep shadow seam under it (the ledge read), short
+       vertical joints breaking the layers up, big soft tonal patches
+       so no two stretches of cliff match, and long cracks running
+       down through the bands */
+    const bands = ["#C85A1E", "#D96F2E", "#B84E1A", "#E07F3A", "#CD6526", "#A8481A", "#DB7A36", "#C25E22", "#D4692A", "#B4551F"];
+    const u = w / 1024;   // scale unit so the painting holds at both resolutions
     let by = 0, bi = 0;
     while (by < h){
-      const bh = 26 + rnd() * 54;
+      const bh = (24 + rnd() * 58) * u;
       x.fillStyle = bands[bi++ % bands.length]; x.fillRect(0, by, w, bh + 2);
       const g = x.createLinearGradient(0, by, 0, by + bh);
-      g.addColorStop(0, "rgba(255,220,170,.16)"); g.addColorStop(0.75, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(70,30,8,.28)");
+      g.addColorStop(0, "rgba(255,224,175,.22)"); g.addColorStop(0.3, "rgba(255,210,150,.05)");
+      g.addColorStop(0.78, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(58,24,6,.34)");
       x.fillStyle = g; x.fillRect(0, by, w, bh + 2);
-      x.fillStyle = "rgba(66,30,10,.65)"; x.fillRect(0, by + bh - 2, w, 2.6);   // the strata seam
-      for (let i = 0; i < 26; i++){   // pocks and short cracks inside the band
+      x.fillStyle = "rgba(255,196,120,.4)"; x.fillRect(0, by, w, 2.2 * u);            // the ledge lip catches the sun
+      x.fillStyle = "rgba(52,22,6,.7)"; x.fillRect(0, by + bh - 2.6 * u, w, 2.6 * u); // the seam shadow under the ledge
+      for (let jx = rnd() * 90 * u; jx < w; jx += (70 + rnd() * 130) * u){           // vertical joints, offset per band
+        x.fillStyle = "rgba(60,26,8,.35)"; x.fillRect(jx, by + 3 * u, 1.8 * u, bh - 6 * u);
+        x.fillStyle = "rgba(255,205,140,.16)"; x.fillRect(jx + 1.8 * u, by + 3 * u, 1.2 * u, bh - 6 * u);
+      }
+      for (let i = 0; i < 30; i++){   // pocks and short cracks inside the band
         x.fillStyle = "rgba(80,38,12,.18)";
-        x.fillRect(rnd() * w, by + rnd() * bh, 8 + rnd() * 42, 2 + rnd() * 3);
+        x.fillRect(rnd() * w, by + rnd() * bh, (8 + rnd() * 42) * u, (2 + rnd() * 3) * u);
       }
       by += bh;
     }
-    x.strokeStyle = "rgba(70,32,10,.4)"; x.lineWidth = 2.2;
-    for (let i = 0; i < 34; i++){
+    /* broad tonal variation — whole stretches of cliff run darker or paler */
+    for (let i = 0; i < 26; i++){
+      x.fillStyle = rnd() < 0.55 ? "rgba(70,30,8,.07)" : "rgba(255,214,150,.06)";
+      x.beginPath(); x.ellipse(rnd() * w, rnd() * h, (90 + rnd() * 240) * u, (30 + rnd() * 80) * u, (rnd() - 0.5) * 0.3, 0, Math.PI * 2); x.fill();
+    }
+    /* weather streaks running down from the seams */
+    x.strokeStyle = "rgba(70,32,10,.28)"; x.lineWidth = 3 * u;
+    for (let i = 0; i < 40; i++){
+      const sx = rnd() * w, sy = rnd() * h, len = (30 + rnd() * 90) * u;
+      const g2 = x.createLinearGradient(0, sy, 0, sy + len);
+      g2.addColorStop(0, "rgba(70,32,10,.30)"); g2.addColorStop(1, "rgba(70,32,10,0)");
+      x.strokeStyle = g2;
+      x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + (rnd() - 0.5) * 8 * u, sy + len); x.stroke();
+    }
+    x.strokeStyle = "rgba(56,24,6,.5)"; x.lineWidth = 2.4 * u;
+    for (let i = 0; i < 40; i++){
       let cxp = rnd() * w, cyp = rnd() * h;
       x.beginPath(); x.moveTo(cxp, cyp);
-      for (let s = 0; s < 4; s++){ cxp += (rnd() - 0.5) * 26; cyp += 14 + rnd() * 26; x.lineTo(cxp, cyp); }
+      for (let s = 0; s < 5; s++){ cxp += (rnd() - 0.5) * 30 * u; cyp += (16 + rnd() * 30) * u; x.lineTo(cxp, cyp); }
       x.stroke();
     }
-    for (let i = 0; i < 2400; i++){
+    for (let i = 0; i < 3600; i++){
       x.fillStyle = rnd() < 0.5 ? "rgba(90,42,14,.08)" : "rgba(255,226,180,.08)";
-      x.beginPath(); x.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.6, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.arc(rnd() * w, rnd() * h, (1 + rnd() * 2.6) * u, 0, Math.PI * 2); x.fill();
     }
   });
   const cliffMat = TM(rep(cliffTexBase.clone(), 3, 1), 0xffffff);
   const cliff = box(152, 34, 10, cliffMat, 0, 17, -64);
   KV.occl.push(cliff);
-  /* strata ledges stay ABOVE and BELOW the face band — never across it */
+  /* strata ledges stay ABOVE and BELOW the face band — never across it.
+     The band grew with the bigger carving: faces now span roughly
+     y 10.5 to 30.5, so the ledges hug y 32, y 9 and y 5.5. */
   const ledgeMat = TM(rep(cliffTexBase.clone(), 3, 0.16), 0xE8C9A8);
-  [[32.6, 0.6], [10.6, 0.8], [6.2, 0.65]].forEach(([ly, ld]) => {
-    box(152, 0.5, ld, ledgeMat, 0, ly, -58.9 + ld / 2);
+  [[32.4, 0.7], [8.9, 0.9], [5.5, 0.7]].forEach(([ly, ld]) => {
+    box(152, 0.55, ld, ledgeMat, 0, ly, -58.9 + ld / 2);
   });
+  /* rock ribs standing proud in the gaps BETWEEN the faces — real
+     geometry breaking the flat wall, catching the sun on one side and
+     throwing a shadow line on the other, so the carving sits in a
+     cliff that has depth instead of on a billboard */
+  const ribMat = TM(rep(cliffTexBase.clone(), 0.35, 1), 0xffffff);
+  [-24, -8, 8, 24].forEach(rx => {
+    box(1.3, 21.5, 0.9, ribMat, rx, 20.2, -58.75);
+  });
+  /* a stepped crown tier: the cliff rises once more behind the faces
+     before the grass cap, the way the reference rock steps back */
+  box(128, 6, 9, cliffMat, 0, 37, -66.5);
+  box(128, 0.7, 9.5, T(0x69AC4C), 0, 40.35, -66.5);
   box(152, 3, 4.4, stoneMatT(0xC99A68, 6, 1), 0, 1.5, -57.6);   // talus at the foot
   [[-34, -55.8, 1.4], [-18, -56.2, 0.9], [16, -55.9, 1.2], [30, -56.3, 0.85], [-4, -56, 0.7], [24, -55.6, 0.6]].forEach(([bx, bz, bs]) => {
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(bs, 0), stoneMatT(0xC99A68, 1, 1));
@@ -6701,96 +6831,188 @@ function buildKonohaScene(){
   });
   box(152, 0.8, 11, T(0x69AC4C), 0, 34.2, -64.5);  // grassy top
   block(0, -60, 76, 4);
-  /* The five faces, painted as carved relief into one wide texture
-     laid over the cliff's face band. Each Hokage is drawn in pale
-     carved stone — a step lighter than the orange rock — with the
-     carving faked the way the games fake it: a dark recess copy offset
-     down-left behind every form (the shadow the cut throws), hard
-     dark-brown line work for brows, eyes, nose and mouth, and each
-     man's own hair silhouette on top. From the gate the band reads as
-     five faces cut into the cliff, not pasted on it. */
+  /* The five faces, painted as relief CARVED INTO the cliff — one wide
+     texture laid over the cliff's face band, redrawn this pass so the
+     carving stops reading as pale masks pasted on the rock:
+     · the stone is the cliff's own stone — warm rust-orange sandstone
+       tones, lit from the upper right like everything else in the
+       village, never the old pale skin-cream;
+     · every form is cut, not drawn on: a deep recess copy offset
+       down-left behind the whole silhouette (the shadow inside the
+       cut), a dark groove stroked around the silhouette's edge, deep
+       shadow pooled under the brow ridge, in the eye sockets, down
+       the nose's shadow side, under the nose, the lower lip and the
+       chin, with light catches left on the brow bone, cheekbone, nose
+       tip and lip;
+     · the cliff's own strata seams and chisel speckle run straight
+       across the faces, clipped to the silhouette, so the rock layers
+       continue through the carving;
+     · each Hokage keeps his own hair silhouette and marks — Hashirama's
+       long straight hair and centre part, Tobirama's swept spikes and
+       cheek marks, Hiruzen's beard, moustache and topknot, Minato's
+       tall spikes and framing locks, Tsunade's parted hair, front
+       tails and forehead diamond — and the whole band is scaled up
+       (92 m of cliff face) so the faces own the rock the way they do
+       in the reference. */
   const kvFacesTex = canvasTex(2048, 512, (x, w, h) => {
     x.clearRect(0, 0, w, h);
-    const ink = "#40260E", deep = "rgba(52,26,8,.68)";
-    const faceGrad = (cx) => {
-      const g = x.createLinearGradient(cx, 40, cx, 470);
-      g.addColorStop(0, "#F0E2C4"); g.addColorStop(0.55, "#E4D2A8"); g.addColorStop(1, "#CDB383");
-      return g;
-    };
+    const ink = "#452205", deep = "rgba(43,19,3,.66)", shadow = "rgba(58,26,6,.55)", catchL = "rgba(255,206,140,.55)";
     const drawFace = (kind, cx) => {
-      const cy = 250, fw = 148, fh = 178;   // face half-width / half-height
+      const cy = 256, fw = 140, fh = 170;   // face half-width / half-height
       x.save(); x.translate(cx, cy);
-      const shapes = (fill, ox, oy) => {
-        x.save(); x.translate(ox, oy); x.fillStyle = fill;
-        /* hair mass behind the face — silhouette differs per Hokage */
+      /* the full silhouette: hair mass + face (+ Hiruzen's beard) */
+      const silhouette = () => {
         x.beginPath();
-        if (kind === 1){ x.ellipse(0, -fh * 0.28, fw * 1.14, fh * 1.06, 0, Math.PI, 0); x.rect(-fw * 1.14, -fh * 0.28, fw * 0.3, fh * 1.5); x.rect(fw * 0.84, -fh * 0.28, fw * 0.3, fh * 1.5); x.rect(-fw * 1.14, -fh * 0.28, fw * 2.28, fh * 0.5); }
-        else if (kind === 2){ x.moveTo(-fw * 1.05, -fh * 0.1); for (let i = 0; i < 5; i++){ x.lineTo(-fw * 1.05 + (i * 2 + 1) * fw * 0.21, -fh * (1.06 - (i % 2) * 0.16)); x.lineTo(-fw * 1.05 + (i * 2 + 2) * fw * 0.21, -fh * 0.24); } x.lineTo(fw * 1.05, fh * 0.3); x.lineTo(-fw * 1.05, fh * 0.3); }
-        else if (kind === 3){ x.ellipse(0, -fh * 0.34, fw * 1.08, fh * 0.94, 0, Math.PI, 0); x.rect(-fw * 1.08, -fh * 0.34, fw * 2.16, fh * 0.42); }
-        else if (kind === 4){ x.moveTo(-fw * 1.12, 0); for (let i = 0; i < 6; i++){ x.lineTo(-fw * 1.12 + (i * 2 + 1) * fw * 0.19, -fh * (1.18 - (i % 2) * 0.2)); x.lineTo(-fw * 1.12 + (i * 2 + 2) * fw * 0.19, -fh * 0.18); } x.lineTo(fw * 1.12, fh * 0.42); x.lineTo(fw * 0.8, fh * 0.42); x.lineTo(fw * 0.86, -fh * 0.2); x.lineTo(-fw * 0.86, -fh * 0.2); x.lineTo(-fw * 0.8, fh * 0.42); }
-        else { x.ellipse(0, -fh * 0.3, fw * 1.1, fh * 1.0, 0, Math.PI, 0); x.rect(-fw * 1.1, -fh * 0.3, fw * 0.26, fh * 1.28); x.rect(fw * 0.84, -fh * 0.3, fw * 0.26, fh * 1.28); }
-        x.fill();
-        /* the face itself: forehead, cheeks, tapered jaw */
-        x.beginPath();
+        if (kind === 1){ x.ellipse(0, -fh * 0.3, fw * 1.12, fh * 1.02, 0, Math.PI, 0); x.rect(-fw * 1.12, -fh * 0.3, fw * 0.3, fh * 1.48); x.rect(fw * 0.82, -fh * 0.3, fw * 0.3, fh * 1.48); x.rect(-fw * 1.12, -fh * 0.3, fw * 2.24, fh * 0.46); }
+        else if (kind === 2){ x.moveTo(-fw * 1.05, -fh * 0.08); for (let i = 0; i < 5; i++){ x.lineTo(-fw * 1.05 + (i * 2 + 1) * fw * 0.21, -fh * (1.04 - (i % 2) * 0.15)); x.lineTo(-fw * 1.05 + (i * 2 + 2) * fw * 0.21, -fh * 0.22); } x.lineTo(fw * 1.05, fh * 0.3); x.lineTo(-fw * 1.05, fh * 0.3); x.closePath(); }
+        else if (kind === 3){ x.ellipse(0, -fh * 0.36, fw * 1.04, fh * 0.9, 0, Math.PI, 0); x.rect(-fw * 1.04, -fh * 0.36, fw * 2.08, fh * 0.4); }
+        else if (kind === 4){ x.moveTo(-fw * 1.12, fh * 0.05); for (let i = 0; i < 6; i++){ x.lineTo(-fw * 1.12 + (i * 2 + 1) * fw * 0.19, -fh * (1.2 - (i % 2) * 0.2)); x.lineTo(-fw * 1.12 + (i * 2 + 2) * fw * 0.19, -fh * 0.16); } x.lineTo(fw * 1.12, fh * 0.5); x.lineTo(fw * 0.8, fh * 0.5); x.lineTo(fw * 0.88, -fh * 0.18); x.lineTo(-fw * 0.88, -fh * 0.18); x.lineTo(-fw * 0.8, fh * 0.5); x.closePath(); }
+        else { x.ellipse(0, -fh * 0.3, fw * 1.1, fh * 1.0, 0, Math.PI, 0); x.rect(-fw * 1.1, -fh * 0.3, fw * 0.27, fh * 1.3); x.rect(fw * 0.83, -fh * 0.3, fw * 0.27, fh * 1.3); }
         x.moveTo(-fw * 0.92, -fh * 0.52);
         x.quadraticCurveTo(0, -fh * 1.02, fw * 0.92, -fh * 0.52);
         x.quadraticCurveTo(fw * 0.98, fh * 0.18, fw * 0.52, fh * 0.62);
         x.quadraticCurveTo(fw * 0.3, fh * 0.94, 0, fh * 0.98);
         x.quadraticCurveTo(-fw * 0.3, fh * 0.94, -fw * 0.52, fh * 0.62);
         x.quadraticCurveTo(-fw * 0.98, fh * 0.18, -fw * 0.92, -fh * 0.52);
-        x.fill();
-        if (kind === 3){   /* Hiruzen's beard mass around the jaw */
-          x.beginPath();
+        if (kind === 3){
           x.moveTo(-fw * 0.78, fh * 0.3); x.quadraticCurveTo(0, fh * 1.24, fw * 0.78, fh * 0.3);
           x.quadraticCurveTo(fw * 0.5, fh * 0.78, 0, fh * 0.8); x.quadraticCurveTo(-fw * 0.5, fh * 0.78, -fw * 0.78, fh * 0.3);
-          x.fill();
         }
-        x.restore();
       };
-      shapes(deep, -9, 12);                       // the recess shadow the carving throws
-      shapes(faceGrad(cx), 0, 0);
-      /* hair tone over the hair mass, face tone kept: repaint hair zone darker */
-      x.save();
-      x.beginPath(); x.rect(-fw * 1.2, -fh * 1.3, fw * 2.4, fh * 0.98); x.clip();
-      shapes("#B08247", 0, 0);
+      /* the hair mass alone, for its own darker stone and strand cuts */
+      const hairPath = () => {
+        x.beginPath();
+        if (kind === 1){ x.ellipse(0, -fh * 0.3, fw * 1.12, fh * 1.02, 0, Math.PI, 0); x.rect(-fw * 1.12, -fh * 0.3, fw * 0.3, fh * 1.48); x.rect(fw * 0.82, -fh * 0.3, fw * 0.3, fh * 1.48); x.rect(-fw * 1.12, -fh * 0.3, fw * 2.24, fh * 0.5); }
+        else if (kind === 2){ x.moveTo(-fw * 1.05, -fh * 0.08); for (let i = 0; i < 5; i++){ x.lineTo(-fw * 1.05 + (i * 2 + 1) * fw * 0.21, -fh * (1.04 - (i % 2) * 0.15)); x.lineTo(-fw * 1.05 + (i * 2 + 2) * fw * 0.21, -fh * 0.22); } x.lineTo(fw * 1.05, fh * 0.06); x.lineTo(-fw * 1.05, fh * 0.06); x.closePath(); }
+        else if (kind === 3){ x.ellipse(0, -fh * 0.36, fw * 1.04, fh * 0.9, 0, Math.PI, 0); x.rect(-fw * 1.04, -fh * 0.36, fw * 2.08, fh * 0.34); }
+        else if (kind === 4){ x.moveTo(-fw * 1.12, fh * 0.05); for (let i = 0; i < 6; i++){ x.lineTo(-fw * 1.12 + (i * 2 + 1) * fw * 0.19, -fh * (1.2 - (i % 2) * 0.2)); x.lineTo(-fw * 1.12 + (i * 2 + 2) * fw * 0.19, -fh * 0.16); } x.lineTo(fw * 1.12, fh * 0.5); x.lineTo(fw * 0.8, fh * 0.5); x.lineTo(fw * 0.88, -fh * 0.18); x.lineTo(-fw * 0.88, -fh * 0.18); x.lineTo(-fw * 0.8, fh * 0.5); x.closePath(); }
+        else { x.ellipse(0, -fh * 0.3, fw * 1.1, fh * 1.0, 0, Math.PI, 0); x.rect(-fw * 1.1, -fh * 0.3, fw * 0.27, fh * 1.3); x.rect(fw * 0.83, -fh * 0.3, fw * 0.27, fh * 1.3); }
+      };
+      /* 1 — the recess: the whole carving's shadow, thrown down-left
+         inside the cut, plus a dark groove around the silhouette edge */
+      x.save(); x.translate(-8, 10); silhouette(); x.fillStyle = deep; x.fill(); x.restore();
+      /* 2 — the stone itself: the cliff's rust-orange, lit upper-right */
+      const sg = x.createLinearGradient(-fw * 0.9, -fh * 1.25, fw * 0.85, fh * 1.1);
+      sg.addColorStop(0, "#B85F24"); sg.addColorStop(0.38, "#D07E38"); sg.addColorStop(0.72, "#DE8F45"); sg.addColorStop(1, "#A85D24");
+      silhouette(); x.fillStyle = sg; x.fill();
+      silhouette(); x.strokeStyle = "rgba(46,20,4,.7)"; x.lineWidth = 5; x.stroke();
+      /* broad modelling: shadow pooled on the left cheek and jaw,
+         a light plane kept on the right cheekbone and forehead —
+         clipped inside the silhouette so no smudge escapes the cut */
+      x.save(); silhouette(); x.clip();
+      let pg = x.createRadialGradient(-fw * 0.55, fh * 0.25, 8, -fw * 0.55, fh * 0.25, fw * 0.95);
+      pg.addColorStop(0, "rgba(70,32,8,.34)"); pg.addColorStop(1, "rgba(70,32,8,0)");
+      x.fillStyle = pg; x.fillRect(-fw * 1.2, -fh * 0.6, fw * 1.3, fh * 1.7);
+      pg = x.createRadialGradient(fw * 0.5, -fh * 0.35, 8, fw * 0.5, -fh * 0.35, fw * 0.9);
+      pg.addColorStop(0, "rgba(255,208,145,.30)"); pg.addColorStop(1, "rgba(255,208,145,0)");
+      x.fillStyle = pg; x.fillRect(-fw * 0.2, -fh * 1.3, fw * 1.3, fh * 1.6);
       x.restore();
-      if (kind === 3){ const tg = x; tg.fillStyle = "#B08247"; tg.beginPath(); tg.arc(0, -fh * 1.06, fw * 0.3, 0, Math.PI * 2); tg.fill(); }  // topknot
-      if (kind === 5){   /* Tsunade's two front tails */
-        x.fillStyle = "#B08247";
-        [-0.82, 0.82].forEach(s => { x.beginPath(); x.moveTo(s * fw - 16, fh * 0.5); x.lineTo(s * fw + 16, fh * 0.5); x.lineTo(s * fw + 4, fh * 1.28); x.lineTo(s * fw - 10, fh * 1.28); x.closePath(); x.fill(); });
+      /* 3 — hair: a darker, redder cut of the same stone, strand
+         grooves carved along its fall, and the shadow it throws onto
+         the forehead under its edge */
+      const hg = x.createLinearGradient(-fw, -fh * 1.3, fw * 0.7, fh * 0.4);
+      hg.addColorStop(0, "#8F4B1B"); hg.addColorStop(0.55, "#B4662A"); hg.addColorStop(1, "#9C551F");
+      hairPath(); x.fillStyle = hg; x.fill();
+      x.save(); hairPath(); x.clip();
+      x.strokeStyle = "rgba(58,26,6,.5)"; x.lineWidth = 5; x.lineCap = "round";
+      const strand = (sx, sy, ex, ey, cxp, cyp) => { x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(cxp, cyp, ex, ey); x.stroke(); };
+      if (kind === 1){ for (let i = -3; i <= 3; i++) strand(i * fw * 0.24, -fh * 1.22, i * fw * 0.27, -fh * 0.34, i * fw * 0.22, -fh * 0.8); [-0.97, 0.97].forEach(s => { strand(s * fw * 0.97, -fh * 0.3, s * fw * 0.97, fh * 1.1, s * fw * 1.06, fh * 0.4); }); }
+      else if (kind === 2){ for (let i = 0; i < 5; i++){ const bx = -fw * 0.85 + i * fw * 0.42; strand(bx, -fh * 0.2, bx + fw * 0.3, -fh * 0.92, bx + fw * 0.3, -fh * 0.55); } }
+      else if (kind === 3){ for (let i = -2; i <= 2; i++) strand(i * fw * 0.3, -fh * 1.18, i * fw * 0.34, -fh * 0.4, i * fw * 0.3, -fh * 0.8); }
+      else if (kind === 4){ for (let i = 0; i < 6; i++){ const bx = -fw * 0.95 + i * fw * 0.38; strand(bx, -fh * 0.14, bx + fw * 0.22, -fh * 1.05, bx + fw * 0.26, -fh * 0.6); } [-0.95, 0.95].forEach(s => strand(s * fw * 0.95, -fh * 0.15, s * fw * 0.93, fh * 0.42, s * fw * 1.04, fh * 0.15)); }
+      else { for (let i = -3; i <= 3; i++){ if (!i) continue; strand(i * fw * 0.26, -fh * 1.2, i * fw * 0.3, -fh * 0.36, i * fw * 0.24, -fh * 0.8); } [-0.96, 0.96].forEach(s => strand(s * fw * 0.96, -fh * 0.3, s * fw * 0.96, fh * 0.85, s * fw * 1.05, fh * 0.3)); }
+      x.restore();
+      if (kind === 3){ x.fillStyle = hg; x.beginPath(); x.arc(0, -fh * 1.08, fw * 0.3, 0, Math.PI * 2); x.fill(); x.strokeStyle = "rgba(58,26,6,.5)"; x.lineWidth = 4; x.beginPath(); x.arc(0, -fh * 1.08, fw * 0.3, 0, Math.PI * 2); x.stroke(); }  // topknot
+      /* the hairline shadow band on the forehead */
+      x.save(); silhouette(); x.clip();
+      const hb = x.createLinearGradient(0, -fh * 0.52, 0, -fh * 0.08);
+      hb.addColorStop(0, "rgba(52,22,4,0)"); hb.addColorStop(0.75, "rgba(52,22,4,.5)"); hb.addColorStop(1, "rgba(52,22,4,0)");
+      x.fillStyle = hb; x.fillRect(-fw, -fh * 0.52, fw * 2, fh * 0.44);
+      x.restore();
+      if (kind === 5){   /* Tsunade's two front tails, hair stone with strand cuts */
+        [-0.82, 0.82].forEach(s => {
+          x.beginPath(); x.moveTo(s * fw - 17, fh * 0.48); x.lineTo(s * fw + 17, fh * 0.48); x.lineTo(s * fw + 5, fh * 1.28); x.lineTo(s * fw - 11, fh * 1.28); x.closePath();
+          x.fillStyle = hg; x.fill(); x.strokeStyle = "rgba(46,20,4,.6)"; x.lineWidth = 4; x.stroke();
+          x.strokeStyle = "rgba(58,26,6,.5)"; x.lineWidth = 4;
+          x.beginPath(); x.moveTo(s * fw, fh * 0.55); x.lineTo(s * fw - 3, fh * 1.2); x.stroke();
+        });
       }
-      /* ---- carved features: hard dark line work ---- */
-      x.strokeStyle = ink; x.fillStyle = ink; x.lineCap = "round";
-      const browY = -fh * 0.16;
-      x.lineWidth = 14;
-      const browTilt = kind === 2 ? 14 : kind === 3 ? 6 : 3;
+      /* 4 — the carved features: shadow first, light catch after */
+      x.lineCap = "round";
+      const browY = -fh * 0.14;
+      const tilt = kind === 2 ? -13 : kind === 3 ? 5 : 2;
       [-1, 1].forEach(s => {
-        x.beginPath(); x.moveTo(s * fw * 0.16, browY + browTilt * (s < 0 ? 1 : 1) * (kind === 2 ? -1 : 0));
-        x.lineTo(s * fw * 0.78, browY + (kind === 2 ? -browTilt : 2)); x.stroke();
-        /* the eye: a deep almond recess under the brow */
-        x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.17, fw * 0.24, fh * 0.09, s * (kind === 2 ? 0.1 : 0.03), 0, Math.PI * 2); x.fill();
-        x.lineWidth = 7; x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.13, fw * 0.26, fh * 0.11, s * 0.03, Math.PI * 1.08, Math.PI * 1.92); x.stroke(); x.lineWidth = 14;
+        /* deep shadow pooled under the brow ridge */
+        x.strokeStyle = shadow; x.lineWidth = 17;
+        x.beginPath(); x.moveTo(s * fw * 0.15, browY + 7); x.lineTo(s * fw * 0.79, browY + 7 + (kind === 2 ? -s * tilt : 0)); x.stroke();
+        /* the brow bone's light catch above it */
+        x.strokeStyle = catchL; x.lineWidth = 6;
+        x.beginPath(); x.moveTo(s * fw * 0.17, browY - 8); x.lineTo(s * fw * 0.76, browY - 8 + (kind === 2 ? -tilt * 0.6 : 0)); x.stroke();
+        /* the brow cut itself */
+        x.strokeStyle = ink; x.lineWidth = 9;
+        x.beginPath(); x.moveTo(s * fw * 0.16, browY); x.lineTo(s * fw * 0.78, browY + (kind === 2 ? -tilt * 0.8 : 1)); x.stroke();
+        /* the eye socket: a deep dark recess, lid line over its top */
+        x.fillStyle = "#2E1503";
+        x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.155, fw * 0.235, fh * 0.082, s * 0.04, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = ink; x.lineWidth = 6;
+        x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.13, fw * 0.26, fh * 0.105, s * 0.04, Math.PI * 1.1, Math.PI * 1.9); x.stroke();
+        x.strokeStyle = "rgba(58,26,6,.4)"; x.lineWidth = 5;
+        x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.21, fw * 0.2, fh * 0.07, 0, Math.PI * 0.15, Math.PI * 0.85); x.stroke();
+        if (kind === 3){ x.beginPath(); x.ellipse(s * fw * 0.46, browY + fh * 0.27, fw * 0.17, fh * 0.05, 0, Math.PI * 0.2, Math.PI * 0.8); x.stroke(); }  // Hiruzen's eye bags
       });
-      if (kind === 1 || kind === 5){ x.fillRect(-3, -fh * 0.98, 6, fh * 0.34); }   // centre part
-      if (kind === 5){ x.save(); x.translate(0, -fh * 0.52); x.rotate(Math.PI / 4); x.fillRect(-13, -13, 26, 26); x.restore(); }   // the diamond
-      if (kind === 2){ [-0.72, 0.72].forEach(s => x.fillRect(s * fw - 4, fh * 0.14, 8, fh * 0.4)); }   // Tobirama's cheek marks
-      /* nose: bridge shadow, tip, nostril line */
-      x.lineWidth = 7;
-      x.beginPath(); x.moveTo(fw * 0.09, browY + fh * 0.3); x.lineTo(fw * 0.13, fh * 0.42); x.stroke();
-      x.beginPath(); x.moveTo(-fw * 0.16, fh * 0.52); x.quadraticCurveTo(0, fh * 0.6, fw * 0.16, fh * 0.52); x.stroke();
-      /* mouth: one carved line, width per Hokage */
-      const mw = [0, 0.34, 0.28, 0.2, 0.26, 0.22][kind];
-      x.lineWidth = 10;
-      x.beginPath(); x.moveTo(-fw * mw, fh * 0.72); x.quadraticCurveTo(0, fh * (kind === 3 ? 0.7 : 0.75), fw * mw, fh * 0.72); x.stroke();
-      if (kind === 3){ [-0.2, 0.2].forEach(s => { x.lineWidth = 6; x.beginPath(); x.ellipse(s * fw, fh * 0.62, fw * 0.15, fh * 0.06, 0, 0, Math.PI * 2); x.fill(); }); }  // moustache masses
-      /* chisel speckle so the stone bands break over the faces too */
-      x.fillStyle = "rgba(90,60,26,.10)";
-      for (let i = 0; i < 130; i++){ x.beginPath(); x.arc((rnd() - 0.5) * fw * 2, (rnd() - 0.5) * fh * 2, 1 + rnd() * 3, 0, Math.PI * 2); x.fill(); }
+      if (kind === 1 || kind === 5){ x.fillStyle = ink; x.fillRect(-3.5, -fh * 1.0, 7, fh * 0.4); }   // centre part
+      if (kind === 5){ x.save(); x.translate(0, -fh * 0.55); x.rotate(Math.PI / 4); x.fillStyle = ink; x.fillRect(-13, -13, 26, 26); x.restore(); }   // the diamond
+      if (kind === 2){ [-0.74, 0.74].forEach(s => { x.fillStyle = ink; x.fillRect(s * fw - 4.5, fh * 0.16, 9, fh * 0.38); x.fillRect(s * fw - 4.5, fh * 0.6, 9, fh * 0.2); }); }   // Tobirama's cheek marks
+      /* nose: light kept on the bridge's right, shadow down its left,
+         a deep shadow pocket under the tip, nostril cuts */
+      x.strokeStyle = catchL; x.lineWidth = 6;
+      x.beginPath(); x.moveTo(fw * 0.1, browY + fh * 0.3); x.lineTo(fw * 0.14, fh * 0.38); x.stroke();
+      x.strokeStyle = shadow; x.lineWidth = 10;
+      x.beginPath(); x.moveTo(-fw * 0.06, browY + fh * 0.3); x.lineTo(-fw * 0.1, fh * 0.4); x.stroke();
+      x.strokeStyle = ink; x.lineWidth = 7;
+      x.beginPath(); x.moveTo(-fw * 0.17, fh * 0.52); x.quadraticCurveTo(0, fh * 0.615, fw * 0.17, fh * 0.52); x.stroke();
+      x.fillStyle = ink;
+      [-0.09, 0.09].forEach(s => { x.beginPath(); x.arc(s * fw, fh * 0.53, 4.6, 0, Math.PI * 2); x.fill(); });
+      x.fillStyle = catchL;
+      x.beginPath(); x.ellipse(fw * 0.03, fh * 0.44, fw * 0.07, fh * 0.035, 0, 0, Math.PI * 2); x.fill();
+      /* mouth: a deep groove, light catch on the lower lip, shadow under it */
+      const mw = [0, 0.34, 0.27, 0.19, 0.26, 0.23][kind];
+      x.strokeStyle = ink; x.lineWidth = 10;
+      x.beginPath(); x.moveTo(-fw * mw, fh * 0.72); x.quadraticCurveTo(0, fh * (kind === 3 ? 0.7 : 0.755), fw * mw, fh * 0.72); x.stroke();
+      x.strokeStyle = catchL; x.lineWidth = 5;
+      x.beginPath(); x.moveTo(-fw * mw * 0.7, fh * 0.775); x.quadraticCurveTo(0, fh * 0.8, fw * mw * 0.7, fh * 0.775); x.stroke();
+      x.strokeStyle = shadow; x.lineWidth = 8;
+      x.beginPath(); x.moveTo(-fw * mw * 0.8, fh * 0.83); x.quadraticCurveTo(0, fh * 0.87, fw * mw * 0.8, fh * 0.83); x.stroke();
+      if (kind === 3){   /* moustache masses either side of the mouth, beard shading below */
+        [-0.21, 0.21].forEach(s => { x.fillStyle = "rgba(70,34,8,.75)"; x.beginPath(); x.ellipse(s * fw, fh * 0.63, fw * 0.16, fh * 0.06, s * 0.2, 0, Math.PI * 2); x.fill(); });
+        x.strokeStyle = "rgba(58,26,6,.4)"; x.lineWidth = 5;
+        for (let i = -2; i <= 2; i++){ x.beginPath(); x.moveTo(i * fw * 0.22, fh * 0.86); x.quadraticCurveTo(i * fw * 0.24, fh * 1.02, i * fw * 0.2, fh * 1.16); x.stroke(); }
+      }
+      /* the chin's underside shadow, following the jaw */
+      x.strokeStyle = shadow; x.lineWidth = 11;
+      x.beginPath(); x.moveTo(-fw * 0.4, fh * 0.86); x.quadraticCurveTo(0, fh * 1.0, fw * 0.4, fh * 0.86); x.stroke();
+      /* 5 — the cliff's own strata and chisel marks run across the
+         carving, clipped inside the silhouette: same rock, cut */
+      x.save(); silhouette(); x.clip();
+      x.strokeStyle = "rgba(52,22,6,.20)"; x.lineWidth = 5;
+      [-0.58, 0.02, 0.6].forEach(sy => { x.beginPath(); x.moveTo(-fw * 1.25, fh * sy); x.lineTo(fw * 1.25, fh * sy + 6); x.stroke(); });
+      x.strokeStyle = "rgba(255,205,140,.13)"; x.lineWidth = 3;
+      [-0.52, 0.08, 0.66].forEach(sy => { x.beginPath(); x.moveTo(-fw * 1.25, fh * sy); x.lineTo(fw * 1.25, fh * sy + 6); x.stroke(); });
+      x.strokeStyle = "rgba(52,22,6,.3)"; x.lineWidth = 3;
+      let kx = -fw * 0.5, ky = -fh * 0.7;
+      x.beginPath(); x.moveTo(kx, ky);
+      for (let s2 = 0; s2 < 4; s2++){ kx += fw * 0.09; ky += fh * 0.3; x.lineTo(kx, ky); }
+      x.stroke();
+      x.fillStyle = "rgba(70,36,10,.12)";
+      for (let i = 0; i < 150; i++){ x.beginPath(); x.arc((rnd() - 0.5) * fw * 2.1, (rnd() - 0.5) * fh * 2.1, 1 + rnd() * 3.2, 0, Math.PI * 2); x.fill(); }
+      x.fillStyle = "rgba(255,214,150,.09)";
+      for (let i = 0; i < 90; i++){ x.beginPath(); x.arc((rnd() - 0.5) * fw * 2.1, (rnd() - 0.5) * fh * 2.1, 1 + rnd() * 2.4, 0, Math.PI * 2); x.fill(); }
+      x.restore();
       x.restore();
     };
-    [-28, -14, 0, 14, 28].forEach((fx, i) => drawFace(i + 1, (fx / 76 + 0.5) * w));
+    [-32, -16, 0, 16, 32].forEach((fx, i) => drawFace(i + 1, (fx / 92 + 0.5) * w));
   });
-  const kvFaces = new THREE.Mesh(new THREE.PlaneGeometry(76, 15),
+  const kvFaces = new THREE.Mesh(new THREE.PlaneGeometry(92, 23),
     new THREE.MeshToonMaterial({ map: kvFacesTex, transparent: true, gradientMap: ramp }));
   kvFaces.position.set(0, 20.3, -58.92);
   scene.add(kvFaces);
@@ -6934,11 +7156,32 @@ function buildKonohaScene(){
       cap2.position.y = hh + roofH * 0.82; cap2.rotation.y = 0.05;
       grp.add(cap2);
     }
-    if (n % 4 === 2){   /* rooftop water tank + the pipe that feeds it, straight off the reference's skyline clutter */
+    if (n % 2 === 0){   /* rooftop water tank + the pipe that feeds it — the reference's skyline clutter, spread through every street now, not saved for a few houses */
+      const tkSide = n % 4 === 0 ? 1 : -1;
       const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.85, 9), woodMatT(0xA8895E, 2, 1));
-      tk.position.set(hw * 0.24, hh + roofH * 0.62, 0); tk.castShadow = true; grp.add(tk);
+      tk.position.set(tkSide * hw * 0.24, hh + roofH * 0.62, 0); tk.castShadow = true; grp.add(tk);
+      const tkLid = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.3, 9), roofMatT(roofTint, 1.4, 1));
+      tkLid.position.set(tkSide * hw * 0.24, hh + roofH * 0.62 + 0.56, 0); grp.add(tkLid);
+      [0.2, 0.66].forEach(ty => {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.06, 9, 1, true), T(0x4A4238));
+        band.position.set(tkSide * hw * 0.24, hh + roofH * 0.62 - 0.42 + ty * 0.85, 0); grp.add(band);
+      });
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, hh * 0.9, 5), T(0x4A4238));
       pipe.position.set(hw / 2 + 0.06, hh * 0.45, hd * 0.2); grp.add(pipe);
+    }
+    if (n % 5 === 3){   /* a cylindrical rooftop tower — stair bulkhead / tank tower — punching through the roof slope, red-capped like the Residence's side towers */
+      const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.64, 1.7, 10), facadeMats[(n + 2) % facadeMats.length]);
+      tw.position.set(-hw * 0.22, hh + roofH * 0.55, 0); tw.castShadow = true; grp.add(tw);
+      const twCap = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.55, 10), roofMatT(roofTint, 1.6, 1));
+      twCap.position.set(-hw * 0.22, hh + roofH * 0.55 + 1.1, 0); twCap.castShadow = true; grp.add(twCap);
+      const twPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.1, 5), T(0x4A4238));
+      twPipe.position.set(-hw * 0.22 + 0.5, hh + roofH * 0.55 + 0.5, 0.3); grp.add(twPipe);
+    }
+    if (n % 3 === 0){   /* an exposed drainpipe down the street face, elbow at the eave */
+      const dp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, hh * 0.92, 5), T(0x4A4238));
+      dp.position.set(-hw / 2 - 0.05, hh * 0.46, hd * 0.26); grp.add(dp);
+      const el = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 5), T(0x4A4238));
+      el.rotation.x = Math.PI / 2; el.position.set(-hw / 2 - 0.05, hh * 0.93, hd * 0.26 + 0.2); grp.add(el);
     }
     const beamMat = woodMatT(0x8A6238, 2, 0.4);
     const eave = new THREE.Mesh(new THREE.BoxGeometry(hw + 1.0, 0.1, 0.55), beamMat);
