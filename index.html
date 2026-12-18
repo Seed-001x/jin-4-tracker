@@ -388,8 +388,23 @@
   /* ---------- one stage, two wings: teleport fade + grand-gallery toolbar ---------- */
   .g-fade{position:absolute; inset:0; background:#05050a; opacity:0; pointer-events:none; transition:opacity .3s ease; z-index:6}
   .g-fade.on{opacity:1}
+  /* The Grand Gallery options are NOT always on screen: a small Options
+     pill sits under the top HUD, and the bar itself only pops up while
+     it's open — the art fills the stage the rest of the time. */
+  .gg-toggle{
+    position:absolute; top:calc(62px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%);
+    z-index:7; display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+    min-height:38px; padding:8px 15px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.42); background:rgba(9,10,17,.62); color:#fff;
+    font-weight:800; font-size:13px; letter-spacing:.02em;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+  }
+  .gg-toggle:active{transform:translateX(-50%) scale(.96); background:rgba(9,10,17,.82)}
+  .gg-toggle .gg-chev{display:inline-block; transition:transform .2s ease; font-size:11px; line-height:1}
+  .gg-toggle[aria-expanded="true"] .gg-chev{transform:rotate(180deg)}
   .gg-bar{
-    position:absolute; top:calc(64px + env(safe-area-inset-top,0px)); left:8px; right:8px; z-index:5;
+    position:absolute; top:calc(110px + env(safe-area-inset-top,0px)); left:8px; right:8px; z-index:5;
     display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center;
     width:auto; max-width:none;
   }
@@ -415,7 +430,7 @@
      lines show where it landed */
   .gg-snap{
     position:absolute; left:50%; transform:translateX(-50%);
-    top:calc(120px + env(safe-area-inset-top,0px)); z-index:5;
+    top:calc(168px + env(safe-area-inset-top,0px)); z-index:5;
     background:rgba(9,10,17,.8); color:#f3d98b; border:1px solid rgba(243,217,139,.55);
     border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; letter-spacing:.02em;
     pointer-events:none; white-space:nowrap;
@@ -436,7 +451,8 @@
        pushed its first row back up under the HUD) and pack Hang + the
        Arrange / Walk it toggle onto ONE row; the wall picker drops to
        its own row underneath instead of pushing Hang off the top */
-    .gg-bar{top:calc(60px + env(safe-area-inset-top,0px)); row-gap:6px}
+    .gg-toggle{top:calc(58px + env(safe-area-inset-top,0px)); min-height:36px; padding:7px 13px}
+    .gg-bar{top:calc(102px + env(safe-area-inset-top,0px)); row-gap:6px}
     .gg-bar .toolbtn{padding:8px 11px; font-size:13px; min-height:38px}
     .gg-bar .seg button{padding:8px 11px; font-size:13px; min-height:38px}
     .gg-bar .gg-wallsel{flex:1 1 100%; max-width:280px; min-height:38px}
@@ -488,6 +504,7 @@
   .g-stage.inspecting .g-hud,
   .g-stage.inspecting .g-joy,
   .g-stage.inspecting .gg-bar,
+  .g-stage.inspecting .gg-toggle,
   .g-stage.inspecting .gg-snap{visibility:hidden; pointer-events:none}
 
   /* ---------- room customization sheet ---------- */
@@ -763,6 +780,11 @@
           <button class="g-nav" id="gNext" aria-label="Next stop">›</button>
         </div>
       </div>
+      <button class="gg-toggle hidden" id="ggBarToggle" aria-expanded="false" aria-controls="ggBar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+        Options
+        <span class="gg-chev" aria-hidden="true">▾</span>
+      </button>
       <div class="gg-bar hidden" id="ggBar">
         <button class="toolbtn" id="ggHangBtn">+ Hang a card</button>
         <div class="seg" id="ggModeSeg" role="group" aria-label="Grand Gallery mode">
@@ -770,7 +792,13 @@
           <button data-m="walk" aria-pressed="false">Walk it</button>
         </div>
         <button class="toolbtn" id="ggSymBtn" aria-pressed="true" title="Symmetry assist: while you drag a piece it snaps to the wall's centre, mirrors a piece on the other side, and evens out the spacing — gold guide lines show where it caught">Symmetry</button>
-        <select class="gg-wallsel" id="ggWallSel" aria-label="Choose a wall"></select>
+        <select class="gg-wallsel" id="ggSizeSel" aria-label="Size for this room's pieces — every piece in the room resizes and the walls reflow to fit">
+          <option value="small">Size · Small</option>
+          <option value="medium" selected>Size · Medium</option>
+          <option value="large">Size · Large</option>
+          <option value="xl">Size · XL</option>
+          <option value="huge">Size · Huge</option>
+        </select>
       </div>
       <div class="gg-snap hidden" id="ggSnap" aria-hidden="true"></div>
       <div class="g-fade" id="gFade" aria-hidden="true"></div>
@@ -820,6 +848,8 @@
       <button data-v="small">Small</button>
       <button data-v="medium">Medium</button>
       <button data-v="large">Large</button>
+      <button data-v="xl">XL</button>
+      <button data-v="huge">Huge</button>
     </div>
     <h5>Wall</h5>
     <select class="gg-wallsel light" id="ggWallSel2" aria-label="Wall for this piece"></select>
@@ -915,6 +945,8 @@
       <button data-v="small">Small</button>
       <button data-v="medium">Medium</button>
       <button data-v="large">Large</button>
+      <button data-v="xl">XL</button>
+      <button data-v="huge">Huge</button>
     </div>
     <h4>Ceiling spotlights</h4>
     <div class="seg" id="spotSeg" role="group" aria-label="Ceiling spotlights">
@@ -1573,7 +1605,7 @@ const FRAME_STYLES = {
   silver: { back: 0x2a2c30, trim: 0xc9cdd6, metal: 0.9,  rough: 0.28 }
 };
 const MAT_COLORS = { cream: 0xf3eee2, white: 0xffffff, none: 0x14141c };
-const SIZE_SCALE = { small: 0.82, medium: 1, large: 1.28 };
+const SIZE_SCALE = { small: 0.82, medium: 1, large: 1.28, xl: 1.58, huge: 1.92 };
 
 function galleryExhibits(){
   const list = [], used = new Set();
@@ -1674,7 +1706,7 @@ function setZone(z){
   if (grand){ stopMainLoop(); ensureGrandBuilt(); }
   if (G) G.renderer.domElement.style.display = grand ? "none" : "";
   if (GG) GG.renderer.domElement.style.display = grand ? "" : "none";
-  $("#ggBar").classList.toggle("hidden", !grand);
+  syncGGBar();
   if (grand){
     onGrandResize();
     startGrandLoop();
@@ -2367,8 +2399,12 @@ $("#spotSeg").addEventListener("click", e => {
 const ggEmpty = $("#ggEmpty");
 const ggNow = $("#gNow"), ggSel = $("#ggSel");
 const ggRows = $("#ggRows"), ggListCount = $("#ggListCount"), ggListWrap = $("#ggListWrap");
-let HANGINGS = [];   // {ids:[cardId,...], wall:MUSEUM_WALLS key, u:0..1 along the wall, y:center height m, size:'small'|'medium'|'large'}
-const HANG_SIZE = { small: 0.62, medium: 1, large: 1.6 };
+let HANGINGS = [];   // {ids:[cardId,...], wall:MUSEUM_WALLS key, u:0..1 along the wall, y:center height m, size:'small'|'medium'|'large'|'xl'|'huge'}
+const HANG_SIZE = { small: 0.62, medium: 1, large: 1.6, xl: 2.15, huge: 2.7 };
+const HANG_SIZE_LABEL = { small: "Small", medium: "Medium", large: "Large", xl: "XL", huge: "Huge" };
+let ggBarOpen = false;        // the top options bar is a pop-up: closed by default, the art fills the stage
+let ggRoomSize = "medium";    // last size picked in the top bar — applies to the whole room you're in
+let ggDefaultSize = "medium"; // size the next hang starts at (follows the top-bar pick)
 const GG_H = 4.6, GG_EYE = 1.62;
 /* Hangable wall segments. axis "x": the wall runs along x at z=fixed.
    axis "z": it runs along z at x=fixed. nSign: direction the wall faces
@@ -2524,6 +2560,100 @@ function clampHang(h){
   /* the floor clearance leaves room for the placard that now hangs
      under the frame (its bottom edge sits 0.38 below the frame's) */
   h.y = Math.max(s.h / 2 + 0.46, Math.min(GG_H - s.h / 2 - 0.06, h.y));
+}
+/* ---------- auto-reflow: a size change moves the wall, not the user ----------
+   When any piece on a wall changes size, the wall re-lays itself out:
+   pieces keep their left-to-right order and their row grouping (pieces
+   level with each other stay a row), each row re-packs around the spot
+   where the row already sat, with an even gap between pieces — nothing
+   overlaps, nothing runs off the ends, nothing needs dragging back
+   into place by hand. A row too wide for the wall wraps onto a second
+   line stacked around the row's own height. */
+function reflowWall(wallId){
+  const def = MUSEUM_WALLS[wallId];
+  if (!def) return;
+  const idxs = [];
+  HANGINGS.forEach((h, i) => { if (h.wall === wallId) idxs.push(i); });
+  if (!idxs.length) return;
+  const len = def.to - def.from, avail = len - 0.16, GAP = 0.24, ROWGAP = 0.3;
+  /* rows = clusters of pieces whose centres sit at about the same height */
+  const byTop = idxs.slice().sort((a, b) => HANGINGS[b].y - HANGINGS[a].y);
+  const rows = [];
+  byTop.forEach(i => {
+    const r = rows[rows.length - 1];
+    if (r && Math.abs(HANGINGS[i].y - r.y) < 0.6){ r.items.push(i); r.y = r.items.reduce((a, j) => a + HANGINGS[j].y, 0) / r.items.length; }
+    else rows.push({ y: HANGINGS[i].y, items: [i] });
+  });
+  rows.forEach(row => {
+    const items = row.items.slice().sort((a, b) => HANGINGS[a].u - HANGINGS[b].u);
+    const cx = items.reduce((a, j) => a + HANGINGS[j].u, 0) / items.length * len;   // row centre, in metres along the wall
+    /* wrap the row into lines that fit the wall, order preserved */
+    const lines = [];
+    let line = [], lineW = 0;
+    items.forEach(i => {
+      const w = Math.min(hangSize(HANGINGS[i]).w, avail);
+      const need = line.length ? lineW + GAP + w : w;
+      if (line.length && need > avail){ lines.push(line); line = []; lineW = 0; }
+      lineW = line.length ? lineW + GAP + w : w;
+      line.push(i);
+    });
+    if (line.length) lines.push(line);
+    const lineHs = lines.map(l => Math.max.apply(null, l.map(i => hangSize(HANGINGS[i]).h)));
+    const totalH = lineHs.reduce((a, b) => a + b, 0) + ROWGAP * (lines.length - 1);
+    let top = row.y + totalH / 2;
+    if (top > GG_H - 0.06) top = GG_H - 0.06;
+    if (top - totalH < 0.4) top = Math.min(GG_H - 0.06, 0.4 + totalH);
+    let yCur = top;
+    lines.forEach((l, li) => {
+      const lh = lineHs[li], y = yCur - lh / 2;
+      yCur -= lh + ROWGAP;
+      const totalW = l.reduce((a, i) => a + Math.min(hangSize(HANGINGS[i]).w, avail), 0) + GAP * (l.length - 1);
+      let start = cx - totalW / 2;
+      start = Math.max(0.08, Math.min(len - 0.08 - totalW, start));
+      if (totalW >= avail) start = (len - totalW) / 2;
+      let cur = start;
+      l.forEach(i => {
+        const w = Math.min(hangSize(HANGINGS[i]).w, avail);
+        HANGINGS[i].u = (cur + w / 2) / len;
+        HANGINGS[i].y = y;
+        cur += w + GAP;
+        clampHang(HANGINGS[i]);
+      });
+    });
+  });
+}
+/* the room the visitor is actually in: where he's standing wins,
+   otherwise the wall Arrange is working with */
+function ggCurrentRoom(){
+  if (GG && GG.pos){
+    for (const rk of Object.keys(GG_ROOMS)){
+      const r = GG_ROOMS[rk];
+      if (GG.pos.x > r.x1 && GG.pos.x < r.x2 && GG.pos.z > r.z1 && GG.pos.z < r.z2) return rk;
+    }
+  }
+  return (MUSEUM_WALLS[ggWall] || {}).room || "atrium";
+}
+const GG_ROOM_NAMES = { atrium: "The Atrium", north: "North Gallery", south: "South Gallery", east: "East Wing", west: "West Wing" };
+/* the top-bar size pick: EVERY piece in the current room takes the new
+   size, then every wall in the room reflows itself to fit — order and
+   rows kept, no overlaps, nothing left hanging off a wall end */
+function applyRoomSize(sizeKey){
+  if (!HANG_SIZE[sizeKey]) return;
+  ggRoomSize = sizeKey;
+  ggDefaultSize = sizeKey;
+  const room = ggCurrentRoom();
+  const walls = new Set();
+  let n = 0;
+  HANGINGS.forEach(h => {
+    if ((MUSEUM_WALLS[h.wall] || {}).room === room){ h.size = sizeKey; walls.add(h.wall); n++; }
+  });
+  walls.forEach(w => reflowWall(w));
+  saveState();
+  if (GG && GG.built) buildGrandHangings();
+  renderGrandList();
+  toast(n
+    ? (GG_ROOM_NAMES[room] || "Room") + " pieces set to " + HANG_SIZE_LABEL[sizeKey] + " — the walls re-spaced themselves to fit"
+    : "Next piece you hang starts at " + HANG_SIZE_LABEL[sizeKey]);
 }
 /* Wall geometry: u runs left→right as seen by a viewer facing the wall. */
 function wallTransform(wall, u, y){
@@ -2745,6 +2875,10 @@ function returnSignTexture(){
    stay separate on the walls; only overhead do the four colour
    streams swirl together into ONE ceiling artwork, painted around
    the room's skylight so the light still falls through its heart.
+   And the room itself wraps: every wall of the room — far wall and
+   side walls alike — takes a full-height field of the four colours
+   flowing together (seWallWrapTexture), so standing in a completed
+   room feels like standing inside the art, not in front of it.
    Take any one of the four down and the room settles back to normal:
    frames, plain ceiling, no strips. Other tiers get their own
    treatments later — nothing else triggers this. */
@@ -2914,6 +3048,57 @@ function seCeilingTexture(room){
   seTexCache[key] = tex;
   return tex;
 }
+/* the whole-wall wrap: all four characters' colours flowing side by
+   side as one continuous field — indigo into violet into rose into
+   crimson, the bands breathing into each other, wave ribbons running
+   up the full height and gold kumo clouds riding them. One texture,
+   cached, laid over EVERY wall of a blooming room (far wall and side
+   walls alike) so the room itself wears the SE art, not just the wall
+   the cards hang on. */
+function seWallWrapTexture(){
+  const key = "wallwrap";
+  if (seTexCache[key]) return seTexCache[key];
+  const tex = canvasTex(1024, 512, (x, w, h) => {
+    const rnd = seRnd(90210);
+    /* four colour fields, each centred on its quarter, bleeding into
+       its neighbours through wide soft gradients */
+    const stops = [[0, SE_ART["SE-1"]], [0.34, SE_ART["SE-2"]], [0.67, SE_ART["SE-3"]], [1, SE_ART["SE-4"]]];
+    const g = x.createLinearGradient(0, 0, w, 0);
+    stops.forEach(([p, A]) => { g.addColorStop(Math.max(0, p - 0.13), A.deep); g.addColorStop(p, A.mid); g.addColorStop(Math.min(1, p + 0.13), A.deep); });
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    /* a pale heart-glow in each field */
+    stops.forEach(([p, A]) => {
+      const cxp = (p === 0 ? 0.1 : p === 1 ? 0.92 : p) * w;
+      const rg = x.createRadialGradient(cxp, h * 0.45, 20, cxp, h * 0.45, h * 0.75);
+      rg.addColorStop(0, A.pale + "30"); rg.addColorStop(1, A.pale + "00");
+      x.fillStyle = rg; x.fillRect(0, 0, w, h);
+    });
+    /* rising wave ribbons, coloured by whichever field they cross */
+    for (let k = 0; k < 26; k++){
+      const fx = rnd(), A = SE_ART[SE_SET[Math.min(3, Math.floor(fx * 4))]];
+      const cx0 = fx * w + (rnd() - 0.5) * 30, amp = 8 + rnd() * 20, per = 190 + rnd() * 240, ph = rnd() * 6.28;
+      x.strokeStyle = (k % 3 === 2 ? A.glow : A.pale) + (k % 3 === 2 ? "4d" : "38");
+      x.lineWidth = 5 + rnd() * 12; x.lineCap = "round";
+      x.beginPath();
+      for (let y = h + 20; y >= -20; y -= 16){
+        const px = cx0 + Math.sin(y / per * Math.PI * 2 + ph) * amp;
+        y === h + 20 ? x.moveTo(px, y) : x.lineTo(px, y);
+      }
+      x.stroke();
+    }
+    /* foam flecks drifting up the whole field */
+    for (let i = 0; i < 130; i++){
+      const A = SE_ART[SE_SET[Math.floor(rnd() * 4)]];
+      x.fillStyle = A.glow; x.globalAlpha = 0.12 + rnd() * 0.3;
+      x.beginPath(); x.arc(rnd() * w, rnd() * h, 1.3 + rnd() * 2.6, 0, Math.PI * 2); x.fill();
+    }
+    x.globalAlpha = 1;
+    for (let i = 0; i < 9; i++)
+      drawKumo(x, rnd() * w, rnd() * h, 0.55 + rnd() * 0.45, 0.9);
+  });
+  seTexCache[key] = tex;
+  return tex;
+}
 /* place a strip mesh against its piece: bottom edge on the card's top
    edge, running up the wall from there (geometry is 1 tall, origin at
    its bottom, so scale.y is the strip's true height) */
@@ -2948,6 +3133,25 @@ function buildSeRoomFx(){
     m.rotation.x = Math.PI / 2;
     m.position.set((R.x1 + R.x2) / 2, GG_H - 0.055, (R.z1 + R.z2) / 2);
     GG.seGroup.add(m);
+    /* …and the wrap climbs down EVERY wall of the room, side walls
+       included: a full-height panel of the four-colour field on each
+       hangable wall segment of the room, sitting just off the wall
+       surface (behind the pieces and their strips, in front of the
+       plain ivory) — arch openings fall between segments, so the art
+       never blocks a doorway */
+    const wrapTex = seWallWrapTexture();
+    Object.keys(MUSEUM_WALLS).forEach(wid => {
+      const def = MUSEUM_WALLS[wid];
+      if (def.room !== room) return;
+      const segLen = (def.to - def.from) - 0.04;
+      const wm = new THREE.Mesh(new THREE.PlaneGeometry(segLen, GG_H - 0.04),
+        new THREE.MeshStandardMaterial({ map: wrapTex, roughness: 0.92,
+                                          emissiveMap: wrapTex, emissive: 0x2e2e2e }));
+      const t = wallTransform(wid, 0.5, GG_H / 2);
+      wm.position.copy(t.pos).addScaledVector(wallNormal(wid), -0.036);
+      wm.rotation.y = t.rotY;
+      GG.seGroup.add(wm);
+    });
   });
   HANGINGS.forEach((h, idx) => {
     if (!isSeBloom(h)) return;
@@ -2970,7 +3174,7 @@ function seAnnounce(){
   const was = ggSeAnnounced;
   ggSeAnnounced = now;
   if (!GG || !GG.built || gZone !== "grand") return;
-  if (now) toast("All four SEs hang together — frames off, their art climbs the walls and meets on the ceiling");
+  if (now) toast("All four SEs hang together — frames off, their art wraps the whole room, walls and ceiling");
   else if (was) toast("The SE set is broken — the room settles back to normal");
 }
 
@@ -3390,9 +3594,21 @@ function setGGMode(m){
     renderSelPanel();
   }
 }
+/* the top bar is a pop-up, not furniture: the Options pill is the only
+   part that stays on screen (Grand Gallery only); the bar itself shows
+   only while ggBarOpen, and putting it away hands the whole stage back
+   to the art */
+function syncGGBar(){
+  const grand = gZone === "grand";
+  const tgl = $("#ggBarToggle"), bar = $("#ggBar");
+  if (tgl){
+    tgl.classList.toggle("hidden", !grand);
+    tgl.setAttribute("aria-expanded", ggBarOpen ? "true" : "false");
+  }
+  if (bar) bar.classList.toggle("hidden", !(grand && ggBarOpen));
+}
 function syncGGChrome(){
   const walk = ggMode === "walk";
-  $("#ggWallSel").classList.toggle("hidden", walk);
   /* The joystick is NEVER hidden in the Grand Gallery — Arrange used to
      take it away entirely, which is what left him frozen after a hang. */
   $("#gJoy").classList.remove("hidden");
@@ -3681,8 +3897,10 @@ $("#ggSymBtn").addEventListener("click", () => {
     ? "Symmetry assist on — drag a piece near the centre, a mirror spot, an even gap or a neighbour's edge and it snaps in"
     : "Symmetry assist off — drags are freehand");
 });
-/* wall pickers: the stage toolbar select (which wall Arrange faces) and the
-   selection-panel select (which wall the chosen piece hangs on) */
+/* wall pickers: the selection-panel select (which wall the chosen piece
+   hangs on) and the hang-a-card sheet's own wall select. The top bar no
+   longer carries a wall picker at all — its old slot is the room size
+   control now (below). */
 (function buildWallSelects(){
   const groups = [["atrium", "The Atrium"], ["north", "North Gallery"], ["east", "East Wing"], ["south", "South Gallery"], ["west", "West Wing"]];
   const html = groups.map(([rk, label]) => {
@@ -3690,12 +3908,17 @@ $("#ggSymBtn").addEventListener("click", () => {
       .map(id => `<option value="${id}">${MUSEUM_WALLS[id].name}</option>`).join("");
     return `<optgroup label="${label}">${opts}</optgroup>`;
   }).join("");
-  const s1 = $("#ggWallSel"), s2 = $("#ggWallSel2"), s3 = $("#hangWallSel");
-  if (s1){ s1.innerHTML = html; s1.value = ggWall; }
+  const s2 = $("#ggWallSel2"), s3 = $("#hangWallSel");
   if (s2) s2.innerHTML = html;
   if (s3) s3.innerHTML = html;
 })();
-$("#ggWallSel").addEventListener("change", e => setGGWall(e.target.value));
+/* the Options pill: tap to pop the top bar up, tap again to put it away */
+$("#ggBarToggle").addEventListener("click", () => {
+  ggBarOpen = !ggBarOpen;
+  syncGGBar();
+});
+/* the size control that replaced the top bar's wall picker */
+$("#ggSizeSel").addEventListener("change", e => applyRoomSize(e.target.value));
 
 /* ---------- selected-piece panel controls ---------- */
 $("#ggSizeSeg").addEventListener("click", e => {
@@ -3703,6 +3926,7 @@ $("#ggSizeSeg").addEventListener("click", e => {
   if (!b || !h) return;
   h.size = b.dataset.v;
   clampHang(h);
+  reflowWall(h.wall);   // the wall re-spaces itself around the new size — no hand-moving needed
   saveState();
   buildGrandHangings();
 });
@@ -3711,6 +3935,7 @@ $("#ggWallSel2").addEventListener("change", e => {
   if (!h) return;
   h.wall = e.target.value;
   clampHang(h);
+  reflowWall(h.wall);   // settle it in among whatever already hangs on the new wall
   saveState();
   if (ggWall !== h.wall) setGGWall(h.wall);
   buildGrandHangings();
@@ -3793,7 +4018,7 @@ $("#hangRows").addEventListener("click", e => {
   /* the wall chosen in the picker is the wall it hangs on */
   const hs = $("#hangWallSel");
   const wall = (hs && MUSEUM_WALLS[hs.value]) ? hs.value : ggWall;
-  const h = { ids: en.ids.slice(), wall, u: 0.5, y: 2.1, size: "medium" };
+  const h = { ids: en.ids.slice(), wall, u: 0.5, y: 2.1, size: ggDefaultSize };
   /* Land it where he's LOOKING: cast the view-centre ray onto the chosen
      wall and start from that exact spot, so the piece appears in front
      of him — not at a fixed wall centre he may not be facing. (Falls
