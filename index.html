@@ -462,6 +462,26 @@
     text-transform:uppercase; text-shadow:0 1px 6px rgba(0,0,0,.8); pointer-events:none;
   }
   @media (max-width:560px){ .g-jump{right:12px; bottom:72px} }
+  /* the touch Slide button: a wider glass pill left of Jump — tap it
+     while running and the camera drops into a momentum slide */
+  .g-slide{
+    position:absolute; right:92px; bottom:76px; z-index:4;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  .g-slide-btn{
+    min-width:64px; height:64px; padding:0 14px; border-radius:999px; cursor:pointer;
+    border:1.5px solid rgba(255,255,255,.38); background:rgba(9,10,17,.48);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+    color:#fff; font-size:13px; font-weight:800; letter-spacing:.06em; line-height:1; display:grid; place-items:center;
+  }
+  .g-slide-btn:active{border-color:rgba(255,255,255,.65); background:var(--accent); border-color:var(--accent)}
+  .g-slide-label{
+    color:rgba(255,255,255,.85); font-size:11px; font-weight:700; letter-spacing:.1em;
+    text-transform:uppercase; text-shadow:0 1px 6px rgba(0,0,0,.8); pointer-events:none;
+  }
+  @media (max-width:560px){ .g-slide{right:88px; bottom:72px} .g-slide-btn{min-width:58px; height:58px} }
   @media (prefers-color-scheme: dark){ .gg-danger{color:#f87171 !important; border-color:#5f2d2d !important} }
 
   /* ---------- one stage, two wings: teleport fade + grand-gallery toolbar ---------- */
@@ -906,6 +926,10 @@
         </button>
       </div>
       <div class="gg-snap hidden" id="ggSnap" aria-hidden="true"></div>
+      <div class="g-slide" id="gSlide">
+        <button class="g-slide-btn" id="gSlideBtn" aria-label="Slide — while running, drop low and slide forward">SLIDE</button>
+        <span class="g-slide-label">Slide</span>
+      </div>
       <div class="g-jump" id="gJump">
         <button class="g-jump-btn" id="gJumpBtn" aria-label="Jump — hop over low obstacles like the gallery benches">▲</button>
         <span class="g-jump-label">Jump</span>
@@ -950,7 +974,7 @@
         </div>
       </div>
     </div>
-    <p class="g-keys">Walk with the joystick (bottom left) or W A S D / arrow keys · hold Shift or tap Run to move faster · drag to look · tap or click a framed card to inspect it — it pops out right inside the hall.</p>
+    <p class="g-keys">Walk with the joystick (bottom left) or W A S D / arrow keys · hold Shift or tap Run to move faster · while running, press C or tap Slide to slide · drag to look · tap or click a framed card to inspect it — it pops out right inside the hall.</p>
   </section>
 
   <section id="galleryList" class="glist hidden" aria-label="Cards in the gallery">
@@ -2394,7 +2418,40 @@ function buildExhibits(ex){
    settle when you stop. Plain numbers on a reused state object — no
    per-frame allocation, no frame-rate cost. Reduced-motion visitors
    get the eased velocity with no bob at all. */
-function makeWalk(){ return { vx: 0, vz: 0, dx: 0, dz: 0, phase: 0, amp: 0, cam: [0, 0, 0], vy: 0, yOff: 0, grounded: true }; }
+function makeWalk(){ return { vx: 0, vz: 0, dx: 0, dz: 0, phase: 0, amp: 0, cam: [0, 0, 0], vy: 0, yOff: 0, grounded: true, slideT: 0, slideDur: 0.85, slideVx: 0, slideVz: 0, slideSpeed: 0, slideDrop: 0, sliding: false }; }
+/* ---- SLIDE — while running, a crouch input drops the camera low and
+   carries the momentum forward. The slide keeps the direction and most
+   of the speed you had, decays smoothly (fast at first, easing out),
+   and hands control straight back to the run/walk with no pop: the
+   camera drop eases in over ~0.12 s and back out as the slide ends,
+   and the reduced steady bob stays suppressed for the whole slide. ---- */
+function trySlide(st, yaw){
+  if (!st || !st.grounded || st.slideT > 0) return false;
+  const sp = Math.hypot(st.vx, st.vz);
+  if (sp < 3.2) return false;   // you have to actually be moving — a slide from a standstill is nothing
+  const inv = 1 / (sp || 1);
+  st.slideVx = st.vx * inv; st.slideVz = st.vz * inv;
+  st.slideSpeed = Math.min(sp * 1.12, 11.5);
+  st.slideDur = 0.85; st.slideT = st.slideDur; st.sliding = true;
+  return true;
+}
+function activeYaw(){
+  if (filter !== "gallery") return 0;
+  if (gZone === "grand") return GG ? GG.yaw : 0;
+  if (gZone === "konoha") return KV ? KV.yaw : 0;
+  return G ? G.yaw : 0;
+}
+function triggerSlide(){
+  const st = activeWalk();
+  if (!st) return;
+  /* keyboard / touch / pad can fire before the first walk frame has
+     built up velocity — fall back to facing direction at run speed */
+  if (Math.hypot(st.vx, st.vz) < 3.2 && (sprintMult() > 1 || gRunToggle)){
+    const yaw = activeYaw();
+    st.vx = -Math.sin(yaw) * 6.2; st.vz = -Math.cos(yaw) * 6.2;
+  }
+  trySlide(st, activeYaw());
+}
 /* a small hop — Space, the on-screen Jump button, or the controller's
    Jump button. Gravity pulls it back down; while your feet are above
    a low block's top, that block stops colliding, which is what clears
@@ -2415,6 +2472,32 @@ function activeWalk(){
   return G ? G.walk : null;
 }
 function walkStep(st, mx, mz, yaw, dt, speed, direct){
+  /* slide in progress: momentum owns the velocity. Speed decays with a
+     smooth ease-out curve, a whisper of steering is allowed, and the
+     camera drop eases toward its low target. Input direction does not
+     cancel the slide — releasing everything still slides out. */
+  if (st.slideT > 0){
+    st.slideT = Math.max(0, st.slideT - dt);
+    const k = st.slideDur ? st.slideT / st.slideDur : 0;
+    const ease = 0.25 + 0.75 * (k * k * (3 - 2 * k));   // smoothstep decay, never a dead stop
+    const spd = st.slideSpeed * ease;
+    /* gentle steering: blend a little of the current input into the slide direction */
+    if (mx || mz){
+      const len = Math.hypot(mx, mz) || 1, sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const tx = (-sy * (mz / len) + cy * (mx / len)), tz = (-cy * (mz / len) - sy * (mx / len));
+      st.slideVx += (tx - st.slideVx) * Math.min(1, dt * 2.2);
+      st.slideVz += (tz - st.slideVz) * Math.min(1, dt * 2.2);
+      const n = Math.hypot(st.slideVx, st.slideVz) || 1; st.slideVx /= n; st.slideVz /= n;
+    }
+    st.vx = st.slideVx * spd; st.vz = st.slideVz * spd;
+    st.dx = st.vx * dt; st.dz = st.vz * dt;
+    st.slideDrop += ((REDUCED ? 0.32 : 0.58) - st.slideDrop) * Math.min(1, dt * 11);
+    st.sliding = st.slideT > 0;
+    if (st.slideT <= 0){ st.sliding = false; }
+    return st;
+  }
+  st.slideDrop += (0 - st.slideDrop) * Math.min(1, dt * 9);
+  if (st.slideDrop < 0.004) st.slideDrop = 0;
   let tvx = 0, tvz = 0;
   if (mx || mz){
     const len = Math.hypot(mx, mz) || 1, cl = Math.min(1, len), ux = mx / len, uz = mz / len;
@@ -2451,7 +2534,8 @@ function walkBob(st, moved, dt, running){
      three walkable worlds (this one function drives every zone). */
   st.phase += moved * (running ? 2.6 : 3.2);
   let target = 0;
-  if (!REDUCED && moved > 0.00005 && dt > 0)
+  if (st.slideT > 0) target = 0;   // no bob at all mid-slide — the low camera stays dead steady
+  else if (!REDUCED && moved > 0.00005 && dt > 0)
     target = Math.min(1, (moved / dt) / 4.2) * (running ? 0.016 : 0.010);
   st.amp += (target - st.amp) * Math.min(1, dt * 4.5);
   if (st.amp < 0.0004 && !target) st.amp = 0;
@@ -2524,7 +2608,7 @@ function galleryTick(dt){
     G.pos.z = Math.max(0.5, Math.min(G.hallL - 0.5, G.pos.z));
     walkBob(G.walk, Math.hypot(G.pos.x - px, G.pos.z - pz), dt, sprintMult() > 1);
   }
-  G.camera.position.set(G.pos.x, EYE + G.walk.cam[0] + jy, G.pos.z);
+  G.camera.position.set(G.pos.x, EYE + G.walk.cam[0] + jy - (G.walk.slideDrop || 0), G.pos.z);
   G.camera.rotation.set(G.pitch + G.walk.cam[1], G.yaw, G.walk.cam[2]);
   let best = 0, bd = Infinity;
   gStops.forEach((s, i) => { const d = G.pos.distanceToSquared(s.pos); if (d < bd){ bd = d; best = i; } });
@@ -2702,6 +2786,8 @@ if (gRunBtn) gRunBtn.addEventListener("click", () => {
 });
 const gJumpBtn = $("#gJumpBtn");
 if (gJumpBtn) gJumpBtn.addEventListener("pointerdown", e => { e.preventDefault(); tryJump(activeWalk()); });
+const gSlideBtn = $("#gSlideBtn");
+if (gSlideBtn) gSlideBtn.addEventListener("pointerdown", e => { e.preventDefault(); triggerSlide(); });
 document.addEventListener("keydown", e => {
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") gShiftDown = true;
   if (filter !== "gallery") return;
@@ -2709,6 +2795,7 @@ document.addEventListener("keydown", e => {
   const tag = (e.target && e.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   if (e.code === "Space"){ e.preventDefault(); tryJump(activeWalk()); return; }
+  if (e.code === "KeyC" || e.code === "ControlLeft" || e.code === "ControlRight"){ if (!e.repeat){ e.preventDefault(); triggerSlide(); } return; }
   const dir = KEYMAP[e.code];
   if (!dir) return;
   e.preventDefault();
@@ -5529,7 +5616,7 @@ function grandTick(dt){
     if (ggWalkFree(GG.pos.x, GG.pos.z + st.dz, 0.55, GG.walk.yOff)) GG.pos.z += st.dz;
     walkBob(GG.walk, Math.hypot(GG.pos.x - px, GG.pos.z - pz), dt, sprintMult() > 1);
   }
-  GG.camera.position.set(GG.pos.x, GG_EYE + GG.walk.cam[0] + jy, GG.pos.z);
+  GG.camera.position.set(GG.pos.x, GG_EYE + GG.walk.cam[0] + jy - (GG.walk.slideDrop || 0), GG.pos.z);
   GG.camera.rotation.set(GG.pitch + GG.walk.cam[1], GG.yaw, GG.walk.cam[2]);
   /* the just-hung flash: a new piece pulses gold for a few seconds so
      its landing spot is unmissable, then the glow is gone for good */
@@ -7016,6 +7103,78 @@ function buildKonohaScene(){
     new THREE.MeshToonMaterial({ map: kvFacesTex, transparent: true, gradientMap: ramp }));
   kvFaces.position.set(0, 20.3, -58.92);
   scene.add(kvFaces);
+  /* ---- REAL RELIEF over the painting: each face ALSO gets genuine
+     protruding geometry — a head mass standing proud of the cliff, a
+     brow ridge, a nose with a real bridge and tip, cheek planes, a
+     chin, and hair masses built per character — so the raking light
+     throws true shadows and the five read as five different people
+     from the gate and from the plaza, not five copies of one mask.
+     The painted carving stays underneath as the fine detail (eye
+     cuts, Tobirama's cheek marks, Tsunade's diamond); the geometry
+     carries the silhouette and the depth. Low segment counts and
+     shared materials keep it to ~70 cheap meshes total. ---- */
+  {
+    const faceStone = T(0xCE7C36), hairStone = T(0x9A551F), darkStone = T(0x3A1E06);
+    const addPart = (parent, geo, mat, px, py, pz, sx, sy, sz, rz) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(px, py, pz);
+      if (sx != null) m.scale.set(sx, sy, sz);
+      if (rz) m.rotation.z = rz;
+      parent.add(m); return m;
+    };
+    const headGeo = new THREE.SphereGeometry(1, 14, 11);
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const coneGeo = new THREE.ConeGeometry(1, 1, 6);
+    const sphGeo = new THREE.SphereGeometry(1, 10, 8);
+    [-32, -16, 0, 16, 32].forEach((fx, i) => {
+      const kind = i + 1;
+      const g = new THREE.Group();
+      g.position.set(fx, 0, 0);
+      scene.add(g);
+      /* head mass + jaw + chin */
+      addPart(g, headGeo, faceStone, 0, 20.9, -58.35, 5.3, 7.0, 1.55);
+      addPart(g, boxGeo, faceStone, 0, 15.1, -58.15, 4.6, 2.2, 1.5);            // jaw block
+      addPart(g, boxGeo, faceStone, 0, 13.9, -57.95, 3.2, 1.3, 1.6);            // chin, proudest low point
+      /* brow ridge — one strong bar, shadow pools under it */
+      addPart(g, boxGeo, faceStone, 0, 22.15, -57.8, 8.2, 1.15, 1.7);
+      addPart(g, boxGeo, darkStone, 0, 21.45, -57.72, 7.6, 0.42, 1.2);          // under-brow shadow groove
+      /* eyes: deep dark sockets set into the head, left and right */
+      [-2.35, 2.35].forEach(ex => addPart(g, boxGeo, darkStone, ex, 20.55, -57.62, 1.7, 0.62, 0.7));
+      /* nose: bridge slab down the centre, tip sphere, nostril shadow */
+      addPart(g, boxGeo, faceStone, 0, 18.7, -57.45, 1.05, 3.3, 1.5);
+      addPart(g, sphGeo, faceStone, 0, 17.15, -57.3, 0.95, 0.8, 1.05);
+      addPart(g, boxGeo, darkStone, 0, 16.55, -57.5, 1.7, 0.4, 0.8);            // shadow under the nose
+      /* cheek planes catching the rake light */
+      [-3.4, 3.4].forEach(cx2 => addPart(g, sphGeo, faceStone, cx2, 18.9, -58.0, 1.5, 1.9, 0.9));
+      /* mouth groove */
+      addPart(g, boxGeo, darkStone, 0, 15.55, -57.78, kind === 3 ? 1.9 : 2.6, 0.38, 0.7);
+      /* ---- hair, per Hokage ---- */
+      if (kind === 1){          /* Hashirama: long straight hair, centre part, falls past the jaw both sides */
+        addPart(g, headGeo, hairStone, 0, 24.6, -58.5, 5.7, 4.6, 1.6);
+        [-5.55, 5.55].forEach(hx => addPart(g, boxGeo, hairStone, hx, 19.5, -58.3, 1.5, 10.5, 1.5));
+        addPart(g, boxGeo, darkStone, 0, 26.8, -57.7, 0.5, 3.4, 0.8);           // the centre part groove
+      } else if (kind === 2){   /* Tobirama: swept-back spikes */
+        addPart(g, headGeo, hairStone, 0, 25.2, -58.55, 5.6, 4.0, 1.55);
+        [-3.9, -1.95, 0, 1.95, 3.9].forEach((hx, si) => addPart(g, coneGeo, hairStone, hx, 28.6, -58.6, 1.25, 3.1 - Math.abs(si - 2) * 0.35, 1.1, (si - 2) * -0.16));
+      } else if (kind === 3){   /* Hiruzen: topknot, moustache, full beard */
+        addPart(g, headGeo, hairStone, 0, 25.4, -58.55, 5.4, 3.8, 1.5);
+        addPart(g, sphGeo, hairStone, 0, 29.3, -58.7, 1.25, 1.25, 1.25);        // topknot
+        addPart(g, boxGeo, hairStone, 0, 16.35, -57.6, 3.6, 0.85, 1.1);         // moustache mass
+        addPart(g, coneGeo, hairStone, 0, 12.6, -58.2, 2.6, 5.2, 1.3);          // beard, tapering down
+        const beard = g.children[g.children.length - 1]; beard.rotation.x = Math.PI;  // cone point-down
+      } else if (kind === 4){   /* Minato: tall wild spikes + long framing locks */
+        [-4.3, -2.6, -0.85, 0.85, 2.6, 4.3].forEach((hx, si) => addPart(g, coneGeo, hairStone, hx, 29.2, -58.6, 1.35, 4.3 - Math.abs(si - 2.5) * 0.4, 1.15, (si - 2.5) * -0.14));
+        addPart(g, headGeo, hairStone, 0, 25.0, -58.55, 5.7, 4.2, 1.55);
+        [-5.5, 5.5].forEach(hx => addPart(g, boxGeo, hairStone, hx, 21.5, -58.3, 1.35, 6.5, 1.4));
+      } else {                  /* Tsunade: parted hair, two front tails, forehead diamond */
+        addPart(g, headGeo, hairStone, 0, 24.8, -58.5, 5.7, 4.4, 1.6);
+        [-5.55, 5.55].forEach(hx => addPart(g, boxGeo, hairStone, hx, 20.5, -58.3, 1.45, 8.0, 1.45));
+        [-4.4, 4.4].forEach(hx => addPart(g, boxGeo, hairStone, hx, 15.8, -57.9, 1.05, 5.6, 1.1, hx < 0 ? 0.06 : -0.06));  // front tails over the chest of the carving
+        const dia = addPart(g, boxGeo, darkStone, 0, 23.9, -57.55, 0.85, 0.85, 0.5); dia.rotation.z = Math.PI / 4;       // the diamond
+        addPart(g, boxGeo, darkStone, 0, 26.9, -57.75, 0.45, 3.2, 0.75);        // centre part groove
+      }
+    });
+  }
   /* ANBU HQ: a dark doorway cut into the cliff foot, east of the Residence */
   const anbuDoor = box(2.2, 3.4, 0.4, T(0x14100C), 16, 1.7, -58.6);
   anbuDoor.castShadow = false;
@@ -7188,6 +7347,69 @@ function buildKonohaScene(){
     eave.position.set(0, hh - 0.05, hd / 2 + 0.22); grp.add(eave);
     const step = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.15, 0.55), stoneMatT(0xA79CAE, 1, 0.4));
     step.position.set(0, 0.07, hd / 2 + 0.3); grp.add(step);
+    /* ---- REAL openings, not painted stickers: every house gets a
+       recessed door and recessed windows with actual frame depth.
+       The frame stands proud of the wall, the reveal (dark jamb box)
+       sits behind its front face, and the door leaf / window glass
+       sits recessed behind that again — so at point-blank range you
+       read wall thickness, a dark interior behind the glass, a sill
+       you could set something on, and a lintel over the door. ---- */
+    {
+      const frameM = woodMatT(0x5E4028, 1, 0.4);
+      const revealM = T(0x241A10);
+      const doorM = woodMatT(0x7D5A30, 1, 1);
+      const glassM = new THREE.MeshToonMaterial({ color: 0x22303C, gradientMap: ramp });
+      const glassLitM = lanternMat;
+      const sillM = stoneMatT(0xB8AE9E, 1, 0.3);
+      const front = hd / 2;
+      /* door: outer frame, dark reveal, recessed leaf, handle, lintel */
+      const dFrame = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.32, 0.16), frameM);
+      dFrame.position.set(0, 1.16, front + 0.05); dFrame.castShadow = true; grp.add(dFrame);
+      const dReveal = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.14, 0.1), revealM);
+      dReveal.position.set(0, 1.07, front + 0.09); grp.add(dReveal);
+      const dLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.04, 0.06), doorM);
+      dLeaf.position.set(0, 1.02, front + 0.115); grp.add(dLeaf);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), T(0xC9A24A));
+      knob.position.set(0.36, 1.02, front + 0.17); grp.add(knob);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 0.24), frameM);
+      lintel.position.set(0, 2.42, front + 0.07); lintel.castShadow = true; grp.add(lintel);
+      /* windows: two on the street face, framed, sill'd, glass recessed
+         over a near-black interior — one lit warm on some houses */
+      const winAt = (wx, wy, lit) => {
+        const wf = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.14, 0.15), frameM);
+        wf.position.set(wx, wy, front + 0.045); wf.castShadow = true; grp.add(wf);
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.92, 0.05), lit ? glassLitM : glassM);
+        gl.position.set(wx, wy, front + 0.1); grp.add(gl);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.26), sillM);
+        sill.position.set(wx, wy - 0.64, front + 0.08); sill.castShadow = true; grp.add(sill);
+      };
+      const wy1 = Math.min(hh - 0.95, hh * 0.68);
+      winAt(-hw * 0.31, wy1, n % 3 === 0);
+      winAt(hw * 0.31, wy1, n % 4 === 1);
+      if (hh > 4.0) winAt(hw * 0.31, hh * 0.3, false);
+      /* a porch on signed shops and every third house: two real posts,
+         a small roof slab over the door, and a hanging lantern */
+      if (opts.sign || n % 3 === 0){
+        [-0.85, 0.85].forEach(px => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.5, 6), frameM);
+          post.position.set(px, 1.25, front + 0.95); post.castShadow = true; grp.add(post);
+        });
+        const proof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 1.25), roofMatT(roofTint, 1.6, 1));
+        proof.position.set(0, 2.56, front + 0.55); proof.rotation.x = 0.1; proof.castShadow = true; grp.add(proof);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 0.1), frameM);
+        beam.position.set(0, 2.48, front + 1.12); grp.add(beam);
+      }
+      /* shopfront for signed premises: a wide recessed opening with a
+         dark interior and a counter ledge — you can see INTO the shop */
+      if (opts.sign){
+        const open = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.6, 1.85, 0.12), revealM);
+        open.position.set(-hw * 0.14, 0.95, front + 0.04); grp.add(open);
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.6, 0.5, 0.3), woodMatT(0x8A6238, 1, 1));
+        counter.position.set(-hw * 0.14, 0.28, front + 0.16); counter.castShadow = true; grp.add(counter);
+        const innerGlow = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.44, 0.7, 0.03), n % 2 ? glassLitM : glassM);
+        innerGlow.position.set(-hw * 0.14, 1.35, front + 0.09); grp.add(innerGlow);
+      }
+    }
     if (opts.sign || n % 4 !== 3){
       const awnMat = new THREE.MeshToonMaterial({ map: awningTex(awnCols[n % awnCols.length]), gradientMap: ramp, side: THREE.DoubleSide });
       const awnG = new THREE.Group();
@@ -7219,6 +7441,53 @@ function buildKonohaScene(){
       const lg = new THREE.Group(); lantern(lg, 0, 0, 0, 0.9);
       lg.position.set(hw * 0.24, Math.min(2.7, hh * 0.68), hd / 2 + 0.24);
       grp.add(lg);
+    }
+    /* ---- POI dressing: a signed shop is dressed as ITSELF, not as a
+       generic house with a label ---- */
+    if (opts.sign){
+      const sgn = opts.sign;
+      if (sgn.indexOf("花") >= 0){   /* Yamanaka Flowers: flower boxes under the windows, pots by the door */
+        [-hw * 0.31, hw * 0.31].forEach(fx => {
+          const fb = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.22, 0.3), woodMatT(0x6E5136, 1, 0.4));
+          fb.position.set(fx, Math.min(hh - 0.95, hh * 0.68) - 0.82, hd / 2 + 0.22); grp.add(fb);
+          [-0.4, 0, 0.4].forEach((ox, fi) => {
+            const fl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 7, 6), T([0xE86A92, 0xF2C14E, 0xC23A24][fi % 3]));
+            fl.position.set(fx + ox, Math.min(hh - 0.95, hh * 0.68) - 0.62, hd / 2 + 0.22); grp.add(fl);
+          });
+        });
+        [-1.05, 1.05].forEach(px => {
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.3, 8), T(0xB0512F));
+          pot.position.set(px, 0.15, hd / 2 + 0.55); grp.add(pot);
+          const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), T(0x4E8A38));
+          bush.position.set(px, 0.48, hd / 2 + 0.55); grp.add(bush);
+        });
+      }
+      if (sgn.indexOf("焼") >= 0){   /* Yakiniku Q: squat chimney over the grill, red lanterns flanking the door */
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), stoneMatT(0x8E8078, 1, 1));
+        chim.position.set(hw * 0.22, hh + roofH * 0.7, 0); chim.castShadow = true; grp.add(chim);
+        [-1.0, 1.0].forEach(lx => {
+          const lg2 = new THREE.Group(); lantern(lg2, 0, 0, 0, 1.15);
+          lg2.position.set(lx, 2.75, hd / 2 + 0.95); grp.add(lg2);
+        });
+      }
+      if (sgn.indexOf("団") >= 0){   /* Dango Shop: a dango skewer standing by the door — pink, white, green */
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 5), woodMatT(0xC9A878, 1, 1));
+        pole.position.set(1.15, 1.15, hd / 2 + 0.6); grp.add(pole);
+        [0xF2A7C3, 0xF6EFDD, 0x8FC97A].forEach((col, di) => {
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.19, 9, 7), T(col));
+          ball.position.set(1.15, 1.75 + di * 0.36, hd / 2 + 0.6); grp.add(ball);
+        });
+      }
+      if (sgn.indexOf("酒") >= 0 || sgn.indexOf("茶") >= 0){   /* Shushuya / tea houses: barrels stacked by the door */
+        [[1.25, 0.32], [1.25, 0.95]].forEach(([bx, by]) => {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 10), woodMatT(0x8A6238, 2, 1));
+          bar.position.set(bx, by, hd / 2 + 0.5); bar.castShadow = true; grp.add(bar);
+        });
+      }
+      if (sgn.indexOf("甘") >= 0){   /* Amaguriama: warm sweet-shop glow — both front windows lit */
+        const warm = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.5, 0.8, 0.04), lanternMat);
+        warm.position.set(0, Math.min(hh - 0.95, hh * 0.68), hd / 2 + 0.14); grp.add(warm);
+      }
     }
     const turned = Math.abs(Math.sin(ry || 0)) > 0.5;
     block(hx, hz, (turned ? hd : hw) / 2, (turned ? hw : hd) / 2);
@@ -7285,6 +7554,21 @@ function buildKonohaScene(){
   const acSign = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 0.08),
     new THREE.MeshToonMaterial({ map: signTex("忍者学校", "#F3EAD2", "#33302A"), gradientMap: ramp }));
   acSign.position.set(0, 4.1, 3.38); acG.add(acSign);
+  /* Academy entrance with real depth: recessed double door, framed
+     windows with dark interiors, and a step worn by generations */
+  {
+    const aFrameM = woodMatT(0x5E4028, 1, 0.4), aDarkM = T(0x20160E), aGlassM = new THREE.MeshToonMaterial({ color: 0x22303C, gradientMap: ramp });
+    const af = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.9, 0.18), aFrameM); af.position.set(0, 1.45, 3.36); acG.add(af);
+    const ad = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.65, 0.08), aDarkM); ad.position.set(0, 1.32, 3.44); acG.add(ad);
+    const adoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.5, 0.05), woodMatT(0x7D5A30, 1, 1)); adoor.position.set(-0.46, 1.25, 3.49); acG.add(adoor);
+    const adoor2 = adoor.clone(); adoor2.position.x = 0.46; acG.add(adoor2);
+    const astep = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.8), stoneMatT(0xA79CAE, 1, 0.4)); astep.position.set(0, 0.08, 3.85); acG.add(astep);
+    [-5.2, -2.6, 2.6, 5.2].forEach((wx, wi) => {
+      const wf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.25, 0.15), aFrameM); wf.position.set(wx, 3.1, 3.35); acG.add(wf);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.05), wi === 1 ? lanternMat : aGlassM); gl.position.set(wx, 3.1, 3.43); acG.add(gl);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.1, 0.26), stoneMatT(0xB8AE9E, 1, 0.3)); sill.position.set(wx, 2.42, 3.4); acG.add(sill);
+    });
+  }
   [-4.6, 0, 4.6].forEach(lx => {   /* practice logs in the forecourt */
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.15, 9), woodMatT(0xA8895E, 1, 1));
     log.position.set(lx, 0.57, 5.6); log.castShadow = true; acG.add(log);
@@ -7367,8 +7651,30 @@ function buildKonohaScene(){
     new THREE.MeshToonMaterial({ map: hoSignTex, gradientMap: ramp }));
   hoSign.position.set(0, 5.2, -4.05); hoSign.rotation.y = Math.PI; hoG.add(hoSign);
   for (let i = -2; i <= 2; i++){
+    const wf = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 0.14), woodMatT(0x5E4028, 1, 0.4));
+    wf.position.set(i * 2.4, 2.6, -4.06); hoG.add(wf);
     const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.08), i === 0 ? T(0x46586A) : lanternMat);
-    win.position.set(i * 2.4, 2.6, -4.03); hoG.add(win);
+    win.position.set(i * 2.4, 2.6, -4.12); hoG.add(win);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.24), stoneMatT(0xB8AE9E, 1, 0.3));
+    sill.position.set(i * 2.4, 1.86, -4.08); hoG.add(sill);
+  }
+  /* Hospital entrance: recessed double doors under a canopy slab —
+     the doorway reads as a real opening in a thick white wall */
+  {
+    const hFrame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.0, 0.2), woodMatT(0x5E4028, 1, 0.4));
+    hFrame.position.set(0, 1.5, -4.08); hoG.add(hFrame);
+    const hDark = new THREE.Mesh(new THREE.BoxGeometry(2.05, 2.7, 0.1), T(0x1C1410));
+    hDark.position.set(0, 1.35, -4.16); hoG.add(hDark);
+    [-0.5, 0.5].forEach(dx => {
+      const hd2 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.55, 0.06), woodMatT(0x7D5A30, 1, 1));
+      hd2.position.set(dx, 1.28, -4.22); hoG.add(hd2);
+    });
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 1.3), roofMatT(0xC23A24, 2, 1));
+    canopy.position.set(0, 3.25, -4.6); canopy.castShadow = true; hoG.add(canopy);
+    [-1.5, 1.5].forEach(px => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.1, 6), woodMatT(0x5E4028, 1, 1));
+      post.position.set(px, 1.55, -5.15); hoG.add(post);
+    });
   }
   block(38, -14, 6.6, 4.1); blob(38, -14, 15.5, 10.5);
   /* Konoha Hot Springs: fenced yard, steam over the baths, west side */
@@ -7584,29 +7890,48 @@ function buildKonohaScene(){
   }
   for (let i = 0; i < 22; i++) addTree(-58 + rnd() * 26, 70 + rnd() * 11, 1.3 + rnd() * 0.8);  /* Forest of Death canopy */
   {
-    const trunkGeo = new THREE.CylinderGeometry(0.13, 0.2, 2.4, 6);
-    const canGeo = new THREE.IcosahedronGeometry(1.75, 1);
-    const trunks = new THREE.InstancedMesh(trunkGeo, woodMatT(0xB99B78, 1, 1), treeSpots.length);
-    const cansA = new THREE.InstancedMesh(canGeo, T(0x69AC4C), treeSpots.length);
-    const cansB = new THREE.InstancedMesh(canGeo, T(0x3E7031), treeSpots.length);
+    /* Full trees, not stick-and-ball: a thick tapered trunk, three
+       real branches angling up into the crown, and a LAYERED canopy of
+       five overlapping foliage masses per tree — wider than it is tall,
+       irregular silhouette, a dark shaded underside, mid masses, and
+       one sunlit top mass. All still instanced: five draw calls total
+       (trunk, branches, three canopy tones) for every tree. */
+    const Ntree = treeSpots.length;
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.34, 3.4, 7);
+    const branchGeo = new THREE.CylinderGeometry(0.05, 0.11, 1.9, 5);
+    const canGeo = new THREE.IcosahedronGeometry(1, 1);
+    const trunks = new THREE.InstancedMesh(trunkGeo, woodMatT(0x8A6A48, 1, 1), Ntree);
+    const branches = new THREE.InstancedMesh(branchGeo, woodMatT(0x8A6A48, 1, 1), Ntree * 3);
+    const cansDark = new THREE.InstancedMesh(canGeo, T(0x2F5D27), Ntree * 2);
+    const cansMid = new THREE.InstancedMesh(canGeo, T(0x4E8A38), Ntree * 2);
+    const cansLit = new THREE.InstancedMesh(canGeo, T(0x74B84E), Ntree);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sv = new THREE.Vector3();
-    let ia = 0, ib = 0;
+    let ib2 = 0, idk = 0, imd = 0, ilt = 0;
+    const blob2 = (mesh, idx, t, ox, oy, oz, sx, sy, sz) => {
+      e.set((rnd() - 0.5) * 0.35, rnd() * 3.1, (rnd() - 0.5) * 0.35); q.setFromEuler(e);
+      v.set(t.x + ox * t.s, t.y + oy * t.s, t.z + oz * t.s);
+      sv.set(sx * t.s * (0.9 + rnd() * 0.25), sy * t.s, sz * t.s * (0.9 + rnd() * 0.25));
+      m4.compose(v, q, sv); mesh.setMatrixAt(idx, m4);
+    };
     treeSpots.forEach((t, i) => {
-      e.set(0, rnd() * 3, 0); q.setFromEuler(e);
-      v.set(t.x, t.y + 1.2 * t.s, t.z); sv.set(t.s, t.s, t.s);
+      e.set((rnd() - 0.5) * 0.05, rnd() * 3, (rnd() - 0.5) * 0.05); q.setFromEuler(e);
+      v.set(t.x, t.y + 1.7 * t.s, t.z); sv.set(t.s, t.s, t.s);
       m4.compose(v, q, sv); trunks.setMatrixAt(i, m4);
-      v.set(t.x, t.y + (2.9 + rnd() * 0.5) * t.s, t.z); sv.set(t.s * (1 + rnd() * 0.3), t.s * 0.82, t.s * (1 + rnd() * 0.3));
-      m4.compose(v, q, sv);
-      if (i % 2){ cansA.setMatrixAt(ia++, m4); } else { cansB.setMatrixAt(ib++, m4); }
-      v.set(t.x + 0.7 * t.s, t.y + 2.4 * t.s, t.z + 0.3 * t.s); sv.set(t.s * 0.62, t.s * 0.55, t.s * 0.62);
-      m4.compose(v, q, sv);
-      if (i % 2){ if (ia < treeSpots.length) cansA.setMatrixAt(ia++, m4); } else if (ib < treeSpots.length) cansB.setMatrixAt(ib++, m4);
+      for (let b = 0; b < 3; b++){
+        const ang = (b / 3) * Math.PI * 2 + rnd() * 0.9;
+        e.set(Math.cos(ang) * 0.62, 0, Math.sin(ang) * 0.62); q.setFromEuler(e);
+        v.set(t.x + Math.sin(ang) * 0.55 * t.s, t.y + 3.55 * t.s, t.z + Math.cos(ang) * 0.55 * t.s);
+        sv.set(t.s, t.s * (0.85 + rnd() * 0.4), t.s);
+        m4.compose(v, q, sv); branches.setMatrixAt(ib2++, m4);
+      }
+      blob2(cansDark, idk++, t, 0, 2.95, 0, 2.05, 0.72, 1.9);
+      blob2(cansDark, idk++, t, -1.2, 3.2, 0.3, 1.4, 0.9, 1.25);
+      blob2(cansMid, imd++, t, 0, 3.65, 0, 2.3, 1.22, 2.1);
+      blob2(cansMid, imd++, t, 1.25, 3.35, -0.25, 1.5, 1.0, 1.35);
+      blob2(cansLit, ilt++, t, 0.3, 4.45, 0.1, 1.55, 0.92, 1.4);
     });
-    cansA.count = ia; cansB.count = ib;
-    trunks.castShadow = true; cansA.castShadow = true; cansB.castShadow = true;
-    trunks.receiveShadow = true; cansA.receiveShadow = true; cansB.receiveShadow = true;
-    trunks.frustumCulled = false; cansA.frustumCulled = false; cansB.frustumCulled = false;
-    scene.add(trunks); scene.add(cansA); scene.add(cansB);
+    cansDark.count = idk; cansMid.count = imd; cansLit.count = ilt; branches.count = ib2;
+    [trunks, branches, cansDark, cansMid, cansLit].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); });
   }
   /* utility poles down the main street, wires sagging between them */
   const poleMat = woodMatT(0x9A7A52, 0.7, 2);
@@ -7885,7 +8210,7 @@ function konohaTick(dt){
     if (kvWalkFree(KV.pos.x, KV.pos.z + st.dz)) KV.pos.z += st.dz;
     walkBob(KV.walk, Math.hypot(KV.pos.x - px, KV.pos.z - pz), dt, sprintMult() > 1);
   }
-  KV.camera.position.set(KV.pos.x, KV_EYE + KV.walk.cam[0] + jy, KV.pos.z);
+  KV.camera.position.set(KV.pos.x, KV_EYE + KV.walk.cam[0] + jy - (KV.walk.slideDrop || 0), KV.pos.z);
   KV.camera.rotation.set(KV.pitch + KV.walk.cam[1], KV.yaw, KV.walk.cam[2]);
   let best = 0, bd = Infinity;
   kvStops.forEach((s, i) => { const d = KV.pos.distanceToSquared(s.pos); if (d < bd){ bd = d; best = i; } });
@@ -8393,6 +8718,7 @@ document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 const PAD_ACTIONS = [
   ["interact", "Interact / Inspect", "Use what's in the centre of your view — a picture, the door, a bench, the painting"],
   ["jump", "Jump", "A small hop — it clears the gallery benches and other low obstacles"],
+  ["slide", "Slide", "While running, drop low and slide forward on your momentum — the crouch move"],
   ["back", "Back", "Close Inspect or a menu — or step back to the main hall from the Grand Gallery or the village"],
   ["run", "Run (hold)", "Hold to move faster"],
   ["next", "Next viewpoint", "Step to the next stop — the › arrow"],
@@ -8400,7 +8726,7 @@ const PAD_ACTIONS = [
   ["menu", "Menu", "Open or close the zone's menu — the Options bar in the Grand Gallery, Customize in the main hall, Filters in the village"],
   ["fullscreen", "Full screen", "Toggle full screen"]
 ];
-const PAD_DEFAULTS = { interact: 0, back: 1, run: 7, next: 5, prev: 4, menu: 9, fullscreen: 8, jump: 2 };
+const PAD_DEFAULTS = { interact: 0, back: 1, run: 7, next: 5, prev: 4, menu: 9, fullscreen: 8, jump: 2, slide: 10 };
 let PAD_MAP = Object.assign({}, PAD_DEFAULTS);
 let PAD_SENS = 50;   // look sensitivity slider, 0..100 — 50 reproduces the original turn rates exactly
 const PAD_BTN_NAMES = ["✕ Cross", "○ Circle", "□ Square", "△ Triangle", "L1", "R1", "L2", "R2", "Share", "Options", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS", "Touchpad"];
@@ -8574,7 +8900,7 @@ function pollGamepad(dt){
     if (gpVec.x || gpVec.y){ if (gZone === "grand") ggGlide = null; else if (gZone === "konoha") kvGlide = null; else gGlide = null; }
   }
   gpRun = pressed(PAD_MAP.run) && !uiOpen;
-  ["interact", "back", "next", "prev", "menu", "fullscreen", "jump"].forEach(act => {
+  ["interact", "back", "next", "prev", "menu", "fullscreen", "jump", "slide"].forEach(act => {
     const i = PAD_MAP[act];
     if (pressed(i) && !gpPrevBtns[i]) padAction(act);
   });
@@ -8593,6 +8919,7 @@ function padAction(act){
   }
   if (isInspectOpen() || document.querySelector(".scrim.open")) return;
   if (act === "jump"){ tryJump(activeWalk()); return; }
+  if (act === "slide"){ triggerSlide(); return; }
   if (act === "next"){ if (gZone === "grand") goToGGStop(ggView + 1); else if (gZone === "konoha") goToKVStop(kvView + 1); else goToStop(gView + 1); }
   else if (act === "prev"){ if (gZone === "grand") goToGGStop(ggView - 1); else if (gZone === "konoha") goToKVStop(kvView - 1); else goToStop(gView - 1); }
   else if (act === "interact") padInteract();
