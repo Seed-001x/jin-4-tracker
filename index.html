@@ -256,7 +256,9 @@
   }
   body.page-immersive .sticky{top:0}
   .immersive-exit{
-    position:fixed; right:14px; z-index:220;
+    /* bottom-LEFT, tucked under the joystick: the bottom-right corner belongs
+       to the stage's ‹ › view arrows, and this pill used to sit on top of them */
+    position:fixed; left:14px; right:auto; z-index:220;
     bottom:calc(14px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     display:inline-flex; align-items:center; gap:8px;
     background:rgba(9,10,17,.86); color:#fff; border:1px solid rgba(255,255,255,.38);
@@ -472,6 +474,34 @@
 
   /* ---------- card grid ---------- */
   .grid{display:grid; gap:12px; grid-template-columns:repeat(2,1fr)}
+  /* Tile-size toggle: Large (2 across, the default everywhere) / Small.
+     Small packs ONLY the hit tiers (UR and up — see HIT_TIERS) into smaller
+     tiles inside their own tier sections; tier order and grouping never
+     change, and the lower tiers (SSR / SR / R / PR) keep the large layout
+     in both views. Per the approved diagram, a hit tier wraps naturally at
+     desktop width: a 4-card tier in one row of 4, an 8-card tier 3-3-2,
+     bigger tiers 4-4-4 (data-cols, set when the tier is built); mid widths
+     settle at 3 across, phones at a compact 2-by-2. */
+  #gridSeg button svg{display:block}
+  body.grid-dense .grid.hitgrid{gap:9px}
+  @media (min-width:900px){
+    body.grid-dense .grid.hitgrid[data-cols="3"]{grid-template-columns:repeat(3,1fr)}
+    body.grid-dense .grid.hitgrid[data-cols="4"]{grid-template-columns:repeat(4,1fr)}
+    body.grid-dense .grid.hitgrid[data-cols="5"]{grid-template-columns:repeat(5,1fr)}
+  }
+  @media (min-width:560px) and (max-width:899px){
+    body.grid-dense .grid.hitgrid{grid-template-columns:repeat(3,1fr)}
+  }
+  body.grid-dense .hitgrid .cbody{padding:8px 9px 9px; gap:5px}
+  body.grid-dense .hitgrid .cname{font-size:13px; line-height:1.2}
+  body.grid-dense .hitgrid .ccode{font-size:10.5px}
+  body.grid-dense .hitgrid .val{font-size:12.5px}
+  body.grid-dense .hitgrid .stepper{flex:1 1 100%}
+  body.grid-dense .hitgrid .stepper button{flex:1; min-height:36px}
+  body.grid-dense .hitgrid .stepper .qty{flex:0 0 40px}
+  body.grid-dense .hitgrid .wantbtn{margin-left:auto; min-height:36px; padding:6px 9px}
+  body.grid-dense .hitgrid .serialrow input{width:58px}
+  body.grid-dense .hitgrid .serialrow label{font-size:11.5px}
   .card{
     background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
     overflow:hidden; box-shadow:var(--shadow); display:flex; flex-direction:column;
@@ -562,6 +592,14 @@
     display:none; align-items:center; justify-content:center; padding:16px;
   }
   .scrim.open{display:flex}
+  /* A sheet opened while the stage is fullscreen / immersive is moved INSIDE
+     #gStage (see syncOverlayHomes): outside the fullscreen element it would
+     never paint at all, and under the immersive stage (z 120) it would sit
+     behind the hall. Inside, it must clear the HUD, joystick, toolbar,
+     teleport fade and the Inspect overlay (z 20). */
+  .scrim.in-stage{position:absolute; z-index:60}
+  .toast.in-stage{position:absolute; z-index:70}
+  .empty.slim{padding:12px 14px; margin:0 0 12px; text-align:left; font-size:13.5px}
   .sheet{
     background:var(--surface); color:var(--ink); border-radius:18px; max-width:520px; width:100%;
     max-height:92vh; overflow:auto; padding:18px; box-shadow:var(--shadow);
@@ -618,6 +656,14 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
         Filters
       </button>
+      <div class="seg" id="gridSeg" role="group" aria-label="Tile size">
+        <button data-g="large" aria-pressed="true" aria-label="Large tiles — 2 across">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8.5" height="8.5" rx="1.5"/><rect x="12.5" y="3" width="8.5" height="8.5" rx="1.5"/><rect x="3" y="12.5" width="8.5" height="8.5" rx="1.5"/><rect x="12.5" y="12.5" width="8.5" height="8.5" rx="1.5"/></svg>
+        </button>
+        <button data-g="dense" aria-pressed="false" aria-label="Small tiles — hit tiers pack more across">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="5.4" height="5.4" rx="1"/><rect x="9.3" y="3" width="5.4" height="5.4" rx="1"/><rect x="15.6" y="3" width="5.4" height="5.4" rx="1"/><rect x="3" y="9.3" width="5.4" height="5.4" rx="1"/><rect x="9.3" y="9.3" width="5.4" height="5.4" rx="1"/><rect x="15.6" y="9.3" width="5.4" height="5.4" rx="1"/><rect x="3" y="15.6" width="5.4" height="5.4" rx="1"/><rect x="9.3" y="15.6" width="5.4" height="5.4" rx="1"/><rect x="15.6" y="15.6" width="5.4" height="5.4" rx="1"/></svg>
+        </button>
+      </div>
       <button class="filterbtn" id="fsBtn" aria-label="Toggle full screen">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
         <span id="fsBtnLabel">Full screen</span>
@@ -639,8 +685,8 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px"><path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3-3.5 3H16a2.5 2.5 0 0 0-2 4c.4.5.5 1 .5 1.5 0 .8-1 1.5-2.5 1.5Z"/><circle cx="7.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/></svg>Customize room
       </button>
     </div>
-    <div id="gEmpty" class="empty hidden">
-      <strong>The walls are bare.</strong><br />Mark cards as owned in the checklist and they hang here — framed, in tier order, with connected art joined into single pieces.
+    <div id="gEmpty" class="empty slim hidden">
+      <strong>The walls are bare for now.</strong> Mark cards as owned in the checklist and they hang here — framed, in tier order, with connected art joined into single pieces. The hall is yours to walk either way, and the door by the entrance leads to the Grand Gallery.
     </div>
     <div id="gErr" class="empty hidden">
       <strong>The gallery couldn't open.</strong><br />This browser couldn't start the 3D view. The checklist and the connected-art wall below still work as normal.
@@ -827,8 +873,10 @@
   <div class="sheet">
     <button class="x" data-close aria-label="Close">✕</button>
     <h3>Hang a card</h3>
-    <p>It goes up in the <b id="hangWallName">Atrium</b> — drag it into place after. Every copy you own can hang separately.</p>
-    <div id="hangRows"></div>
+    <p>Pick the wall, then the card — drag it into place after. Every copy you own can hang separately, side by side.</p>
+    <h4 style="margin:10px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.09em; color:var(--ink3)">Wall</h4>
+    <select class="gg-wallsel light" id="hangWallSel" aria-label="Wall to hang on"></select>
+    <div id="hangRows" style="margin-top:12px"></div>
   </div>
 </div>
 
@@ -911,10 +959,11 @@ const TOTAL = Object.values(CARDS).reduce((a,c)=>a+c.length,0);
 
 /* ============ STATE — auto-saved in this browser, starts blank ============ */
 let state = { qty:{}, want:{}, serial:{} };
+let gridDensity = "large";   // tile size: "large" (2 across) | "dense" (small packed tiles, hit tiers only)
 let filter = "all", query = "";
 const STORE_KEY = "jin4-tracker-v1";
 function saveState(){
-  const data = JSON.stringify({ qty: state.qty, want: state.want, serial: state.serial, prefs: GALLERY_PREFS, hangings: HANGINGS });
+  const data = JSON.stringify({ qty: state.qty, want: state.want, serial: state.serial, prefs: GALLERY_PREFS, hangings: HANGINGS, grid: gridDensity });
   try { localStorage.setItem(STORE_KEY, data); return; } catch(e){}
   try { sessionStorage.setItem(STORE_KEY, data); } catch(e){}
 }
@@ -936,6 +985,7 @@ function restoreSaved(){
     Object.entries(obj[k] || {}).forEach(([id, v]) => { const c = fn(v); if (valid.has(id) && c) clean[k][id] = c; });
   });
   state = clean;
+  if (obj.grid === "dense" || obj.grid === "large") gridDensity = obj.grid;
   if (obj.prefs && typeof obj.prefs === "object"){
     const p = obj.prefs;
     if (ROOM_THEMES[p.theme]) GALLERY_PREFS.theme = p.theme;
@@ -1019,6 +1069,9 @@ const GROUP_OF = {};
 })();
 
 /* ============ BUILD DOM ============ */
+/* Hit tiers (UR level and up): the ones the Small tile view packs dense.
+   Lower tiers (SSR / SR / R / PR) keep the large 2-across grid in both views. */
+const HIT_TIERS = new Set(["SE", "DSP", "SP", "AR", "BP", "MR", "PU", "DUR", "UR"]);
 const cardEls = {};   // id -> {root, qtyEl, dupeEl}
 TIERS.forEach(([key, disp, full, lvl, run, color, land]) => {
   const sec = document.createElement("section");
@@ -1037,6 +1090,13 @@ TIERS.forEach(([key, disp, full, lvl, run, color, land]) => {
     <div class="tierbar"><i data-bar></i></div>
     <div class="grid ${land ? "land" : ""}"></div>`;
   const grid = sec.querySelector(".grid");
+  if (HIT_TIERS.has(key)){
+    grid.classList.add("hitgrid");
+    const n = CARDS[key].length;
+    /* approved wrap pattern: 4-card tier → one row of 4 · 5 → one row of 5 ·
+       6–8 → 3 across (an 8-card tier wraps 3-3-2) · 12+ → 4 across (4-4-4…) */
+    grid.dataset.cols = n <= 5 ? String(n) : n <= 8 ? "3" : "4";
+  }
   CARDS[key].forEach(([num, name, val]) => {
     const id = idOf(key, num);
     const code = codeOf(key, num, lvl);
@@ -1128,7 +1188,19 @@ $("#q").addEventListener("input", e => { query = e.target.value.trim().toLowerCa
 /* ---- filter sheet: show toggle, tier jump, tier chips, mark/clear tier ---- */
 let showMode = "all";
 const filterScrim = $("#filterScrim");
-$("#filterBtn").addEventListener("click", () => filterScrim.classList.add("open"));
+$("#filterBtn").addEventListener("click", () => openScrim(filterScrim));
+/* ---------- tile size: Large (2 across) / Small (packed hit tiers) ---------- */
+function applyGridDensity(){
+  document.body.classList.toggle("grid-dense", gridDensity === "dense");
+  document.querySelectorAll("#gridSeg button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.g === gridDensity ? "true" : "false"));
+}
+document.querySelectorAll("#gridSeg button").forEach(b => b.addEventListener("click", () => {
+  if (gridDensity === b.dataset.g) return;
+  gridDensity = b.dataset.g;
+  applyGridDensity();
+  saveState();
+}));
 document.querySelectorAll("#showSeg button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("#showSeg button").forEach(x => x.setAttribute("aria-pressed","false"));
   b.setAttribute("aria-pressed","true"); showMode = b.dataset.show;
@@ -1357,7 +1429,7 @@ function openPieceLightbox(g){
   $("#pieceMeta").textContent =
     "Connected art — all " + g.ids.length + " pieces owned, shown joined as one picture." +
     (val ? " Combined fair value " + money(val) + " (NarutoDB)." : "");
-  $("#pieceScrim").classList.add("open");
+  openScrim($("#pieceScrim"));
 }
 
 /* ============ LIGHTBOX ============ */
@@ -1375,7 +1447,7 @@ function openLightbox(rec){
     lvl[2] + " · " + (rec.val != null ? "Fair value " + money(rec.val) + " (NarutoDB)" : "No recorded sales yet") +
     " · You have " + q + (q === 1 ? " copy" : " copies") +
     (state.serial[idOf(rec.tier, rec.num)] ? " · Your # " + state.serial[idOf(rec.tier, rec.num)] + "/" + rec.run : "");
-  $("#lbScrim").classList.add("open");
+  openScrim($("#lbScrim"));
 }
 document.querySelectorAll(".scrim").forEach(s => {
   s.addEventListener("click", e => { if (e.target === s || e.target.closest("[data-close]")) s.classList.remove("open"); });
@@ -1394,7 +1466,7 @@ const gCount = $("#gCount"), gNow = $("#gNow");
 const REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 const WALL_X = 4.2, EYE = 1.62, HANG_Y = 1.66;
 let G = null;                 // three.js world {renderer, scene, camera, pos, yaw, pitch, pick, hallL, running, raf}
-let gSig = "", gExhibits = [], gStops = [], gView = 0, gNear = -1, gLastStop = -1, gGlide = null;
+let gSig = null, gExhibits = [], gStops = [], gView = 0, gNear = -1, gLastStop = -1, gGlide = null;
 const gKeys = { fwd:false, back:false, left:false, right:false };
 const gJoyVec = { x: 0, y: 0 };   // joystick: x = strafe right, y = forward, each -1..1 (analog)
 
@@ -1476,12 +1548,11 @@ function enterGallery(){
   gExhibits = ex;
   gErr.classList.add("hidden");
   gCount.textContent = ex.length ? ex.length + (ex.length === 1 ? " piece" : " pieces") + " hanging" : "";
-  if (!ex.length){
-    gEmpty.classList.remove("hidden"); gStage.classList.add("hidden"); gSig = "";
-    $("#ggBar").classList.add("hidden");
-    exitGallery(); exitGrand(); return;
-  }
-  gEmpty.classList.add("hidden"); gStage.classList.remove("hidden");
+  /* Zero owned is NOT an empty gallery: the hall and the museum still build
+     and stay walkable with bare walls — the bare-walls note shrinks to a slim
+     hint above the stage instead of replacing it. */
+  gEmpty.classList.toggle("hidden", ex.length > 0);
+  gStage.classList.remove("hidden");
   if (typeof THREE === "undefined"){ showGalleryError(); return; }
   try {
     if (!G) buildGalleryWorld();
@@ -1539,7 +1610,7 @@ function setZone(z){
     ggSel.classList.add("hidden");
     $("#gJoy").classList.remove("hidden");
     $("#gHint").textContent = "Joystick to walk · drag to look around · tap a framed card to inspect it up close · walk through the door by the entrance to step into the Grand Gallery";
-    if (G && gExhibits.length){ onGalleryResize(); startGalleryLoop(); refreshGalleryHud(); }
+    if (G){ onGalleryResize(); startGalleryLoop(); refreshGalleryHud(); }
   }
   renderGrandList();
 }
@@ -1700,28 +1771,57 @@ function doorSignTexture(){
     x.textAlign = "left";
   });
 }
+/* Styled backing for a scan that genuinely can't load: the card's name and
+   code on a placard-style board — a framed piece must never sit blank. */
 function noScanTexture(rec){
-  return canvasTex(256, 360, (x, w, h) => {
-    x.fillStyle = "#191922"; x.fillRect(0, 0, w, h);
-    x.fillStyle = "#8f8fa3"; x.textAlign = "center";
-    x.font = "600 21px 'IBM Plex Mono', monospace";
-    x.fillText(rec.code, w / 2, 168);
-    x.font = "500 17px 'Public Sans', sans-serif";
-    x.fillText("No scan available yet", w / 2, 202);
+  const land = !!(TIERS.find(t => t[0] === rec.tier) || [])[6];
+  return canvasTex(land ? 360 : 256, land ? 256 : 360, (x, w, h) => {
+    x.fillStyle = "#23202e"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#a07d2c"; x.lineWidth = 5; x.strokeRect(10, 10, w - 20, h - 20);
+    x.fillStyle = "#f3ead2"; x.textAlign = "center";
+    x.font = "700 30px 'Barlow Condensed', sans-serif";
+    const lines = wrapLines(x, rec.name || rec.code, w - 44, 3);
+    lines.forEach((ln, i) => x.fillText(ln, w / 2, h / 2 - 34 + i * 36));
+    x.fillStyle = "#c9a24a";
+    x.font = "600 19px 'IBM Plex Mono', monospace";
+    x.fillText(rec.code, w / 2, h / 2 + 22 + lines.length * 4);
+    x.fillStyle = "rgba(243,234,210,.55)";
+    x.font = "500 16px 'Public Sans', sans-serif";
+    x.fillText("No scan available yet", w / 2, h / 2 + 52 + lines.length * 4);
     x.textAlign = "left";
   });
 }
+function applyNoScan(rec, mat){
+  try {
+    mat.map = noScanTexture(rec);
+    mat.emissiveMap = null;
+    mat.emissive = new THREE.Color(0x000000);
+    mat.color = new THREE.Color(0xffffff);
+    mat.needsUpdate = true;
+  } catch (err){}
+}
+/* Load a card scan into a framed piece's material. Explicit Image loading
+   (CORS-clean, so the WebGL upload can never be tainted into a silent black
+   texture) and EVERY outcome lands somewhere visible: the real scan, or the
+   styled name/code backing. The old TextureLoader path could leave the
+   plane at its near-black base color — a blank frame — when a load failed
+   outside the app shell. */
 function loadCardTexture(rec, mat){
-  new THREE.TextureLoader().load(fileOf(rec.tier, rec.num),
-    t => {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const t = new THREE.Texture(img);
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      t.needsUpdate = true;
       mat.map = t; mat.emissiveMap = t;
       mat.emissive = new THREE.Color(0x3d3d3d);
       mat.color = new THREE.Color(0xffffff);
       mat.needsUpdate = true;
-    },
-    undefined,
-    () => { mat.map = noScanTexture(rec); mat.color = new THREE.Color(0xffffff); mat.needsUpdate = true; });
+    } catch (err){ applyNoScan(rec, mat); }
+  };
+  img.onerror = () => applyNoScan(rec, mat);
+  img.src = fileOf(rec.tier, rec.num);
 }
 
 /* ---------- the hall ---------- */
@@ -2110,7 +2210,7 @@ window.addEventListener("resize", () => { if (G && filter === "gallery") onGalle
 
 /* ---------- customize sheet wiring ---------- */
 const custScrim = $("#custScrim");
-$("#gCustBtn").addEventListener("click", () => { syncCustUI(); custScrim.classList.add("open"); });
+$("#gCustBtn").addEventListener("click", () => { syncCustUI(); openScrim(custScrim); });
 function cssHex(n){ return "#" + n.toString(16).padStart(6, "0"); }
 function syncCustUI(){
   $("#themeSwatches").innerHTML = Object.keys(ROOM_THEMES).map(k => {
@@ -3035,9 +3135,10 @@ document.querySelectorAll("#ggModeSeg button").forEach(b => b.addEventListener("
       .map(id => `<option value="${id}">${MUSEUM_WALLS[id].name}</option>`).join("");
     return `<optgroup label="${label}">${opts}</optgroup>`;
   }).join("");
-  const s1 = $("#ggWallSel"), s2 = $("#ggWallSel2");
+  const s1 = $("#ggWallSel"), s2 = $("#ggWallSel2"), s3 = $("#hangWallSel");
   if (s1){ s1.innerHTML = html; s1.value = ggWall; }
   if (s2) s2.innerHTML = html;
+  if (s3) s3.innerHTML = html;
 })();
 $("#ggWallSel").addEventListener("change", e => setGGWall(e.target.value));
 
@@ -3096,7 +3197,21 @@ function hangableEntries(){
   return entries;
 }
 $("#ggHangBtn").addEventListener("click", () => {
-  $("#hangWallName").textContent = MUSEUM_WALLS[ggWall].name;
+  /* Default the picker's wall to where you're actually standing: in Walk
+     mode the Arrange wall (ggWall) is whatever was picked last, so a card
+     hung while standing in the North Gallery used to land back in the
+     Atrium and "not be in the gallery" when he went looking for it. */
+  let defWall = ggWall;
+  if (ggMode === "walk" && GG && GG.pos){
+    const mainWall = { north: "N-N", south: "S-S", east: "E-E", west: "W-W" };
+    for (const rk of Object.keys(GG_ROOMS)){
+      if (rk === "atrium" || !mainWall[rk]) continue;
+      const r = GG_ROOMS[rk];
+      if (GG.pos.x > r.x1 && GG.pos.x < r.x2 && GG.pos.z > r.z1 && GG.pos.z < r.z2){ defWall = mainWall[rk]; break; }
+    }
+  }
+  const hs = $("#hangWallSel");
+  if (hs) hs.value = defWall;
   hangEntriesCache = hangableEntries();
   $("#hangRows").innerHTML = hangEntriesCache.length ? hangEntriesCache.map((en, i) => {
     const name = en.group ? en.group.title : cardEls[en.ids[0]].name;
@@ -3112,22 +3227,33 @@ $("#ggHangBtn").addEventListener("click", () => {
       <span class="gl-val">×${en.left}<small>to hang</small></span>
     </button>`;
   }).join("") : `<p style="color:var(--ink2); font-size:14px; margin:8px 2px">Everything you own is already on the walls — or nothing is marked owned yet.</p>`;
-  $("#hangScrim").classList.add("open");
+  openScrim($("#hangScrim"));
 });
 $("#hangRows").addEventListener("click", e => {
   const b = e.target.closest("[data-hangentry]");
   if (!b) return;
   const en = hangEntriesCache[parseInt(b.dataset.hangentry, 10)];
   if (!en) return;
-  const h = { ids: en.ids.slice(), wall: ggWall, u: 0.5, y: 2.1, size: "medium" };
-  HANGINGS.forEach(o => {
-    if (o.wall === h.wall && Math.abs(o.u - h.u) < 0.05 && Math.abs(o.y - h.y) < 0.25)
-      h.u = Math.min(0.9, h.u + 0.17);
-  });
+  /* the wall chosen in the picker is the wall it hangs on — and Arrange
+     faces that same wall afterwards, so the piece is right in front of you */
+  const hs = $("#hangWallSel");
+  const wall = (hs && MUSEUM_WALLS[hs.value]) ? hs.value : ggWall;
+  const h = { ids: en.ids.slice(), wall, u: 0.5, y: 2.1, size: "medium" };
+  /* step along the wall until the new piece clears everything already
+     there — width-aware, so the second, third, fourth card hang side by
+     side instead of landing on top of the first */
+  const wdef = MUSEUM_WALLS[wall], wlen = wdef.to - wdef.from;
+  const du = Math.min(0.46, (hangSize(h).w + 0.3) / wlen);
+  let guard = 0;
+  while (guard++ < 60 && HANGINGS.some(o => o.wall === wall && Math.abs(o.y - h.y) < 0.6 && Math.abs(o.u - h.u) < du)){
+    h.u += du * 0.9;
+    if (h.u > 1 - du / 2){ h.u = du / 2; h.y = Math.max(1.1, h.y - 1.0); }
+  }
   clampHang(h);
   HANGINGS.push(h);
   saveState();
   $("#hangScrim").classList.remove("open");
+  if (ggWall !== wall) setGGWall(wall);
   if (ggMode !== "edit") setGGMode("edit");
   buildGrandHangings();
   selectHang(HANGINGS.length - 1);
@@ -3407,6 +3533,34 @@ window.addEventListener("resize", () => { if (INSP && isInspectOpen()) onInspect
    we switch to an immersive in-page mode: the target goes position:fixed inset:0 at
    100dvh with a floating Exit button, filling the whole visible screen inside the app.
    True no-bars fullscreen on iPhone comes from Add to Home Screen (meta tags in <head>). */
+/* ============ SHEETS RIDE ALONG WITH THE STAGE ============
+   Every .scrim sheet (Hang a card, Customize, Filters, the lightboxes) and
+   the toast live at body level, position:fixed. That breaks the moment the
+   stage covers the screen: in native fullscreen only the fullscreen
+   element's own subtree paints, so a body-level sheet never appears at all;
+   in the immersive fallback the stage is a fixed layer at z-index 120, above
+   the sheets' 80, so the sheet opens *behind* the hall. Either way the
+   button looks dead. Fix: while the stage is the covering element, move the
+   sheets (and the toast) INSIDE #gStage, where they position absolute and
+   stack above every stage control; move them back when it stops covering.
+   Same trick Inspect already uses by living in the stage permanently. */
+function stageIsCovering(){
+  return fsActiveEl() === gStage || (typeof immersiveTarget !== "undefined" && immersiveTarget === gStage);
+}
+function syncOverlayHomes(){
+  const into = stageIsCovering();
+  document.querySelectorAll(".scrim, #toast").forEach(el => {
+    if (into && el.parentNode !== gStage){
+      el._homeParent = el.parentNode; el._homeNext = el.nextSibling;
+      gStage.appendChild(el); el.classList.add("in-stage");
+    } else if (!into && el.classList.contains("in-stage")){
+      el.classList.remove("in-stage");
+      if (el._homeParent) el._homeParent.insertBefore(el, el._homeNext || null);
+    }
+  });
+}
+function openScrim(el){ syncOverlayHomes(); el.classList.add("open"); }
+
 function fsActiveEl(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
 let immersiveTarget = null; // null | "page" | gStage element
 const immersiveExitBtn = $("#immersiveExit");
@@ -3430,6 +3584,7 @@ function enterImmersive(target){
     try { document.body.scrollTop = 0; } catch (err){}
   }
   updateFsLabels();
+  syncOverlayHomes();
   if (G && filter === "gallery"){
     requestAnimationFrame(onGalleryResize);
     setTimeout(onGalleryResize, 60);
@@ -3454,6 +3609,7 @@ function exitImmersive(){
   document.body.classList.remove("page-immersive");
   document.documentElement.classList.remove("page-immersive-html");
   updateFsLabels();
+  syncOverlayHomes();
   if (G && filter === "gallery"){
     requestAnimationFrame(onGalleryResize);
     setTimeout(onGalleryResize, 60);
@@ -3496,6 +3652,7 @@ document.addEventListener("keydown", e => {
 });
 function onFullscreenChange(){
   updateFsLabels();
+  syncOverlayHomes();
   if (G && filter === "gallery") requestAnimationFrame(onGalleryResize);
   if (GG && filter === "gallery") requestAnimationFrame(onGrandResize);
   /* Inspect lives inside the stage, so it rides along into and out of
@@ -3517,6 +3674,7 @@ function toast(msg){
 }
 
 restoreSaved();
+applyGridDensity();
 refresh();
 </script>
 </body>
