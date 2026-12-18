@@ -778,6 +778,71 @@
   .sheet .row{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
   .lightbox img{width:100%; border-radius:10px}
   .lightbox .cname{font-size:18px; margin-top:12px}
+  /* ---------- pop-out view (UR and up — see POP_TIERS) ----------
+     The Itachi recipe, in the checklist lightbox: the card stays a card —
+     its outer frame and text sit on the flat base layer — while the art's
+     background sinks back (darker, recessed, translateZ negative), the
+     character in the middle of the art stands raised off the surface
+     (a centre-masked copy of the same scan, so the edges and lettering
+     are never duplicated), and an edge-ring copy rides furthest forward
+     and spills past the card's edges, so energy / ribbons / water at the
+     borders break the frame. Dragging or moving across the stage tilts
+     the card and the three depths separate. R / SR / SSR never get this
+     markup — they keep the plain flat image above. */
+  .pop-stage{perspective:1200px; padding:28px 22px 6px; overflow:visible; touch-action:pan-y}
+  .pop-card{
+    position:relative; transform-style:preserve-3d; border-radius:10px;
+    will-change:transform; transition:transform .22s ease-out;
+  }
+  .pop-card.is-tilting{transition:none}
+  .pop-card .pop-bg{
+    position:relative; z-index:1; width:100%; height:auto; border-radius:10px;
+    transform:translateZ(-26px) scale(.982);
+    filter:brightness(.8) saturate(.9);
+    box-shadow:0 18px 44px rgba(5,6,12,.45);
+  }
+  .pop-card .pop-char{
+    position:absolute; inset:0; z-index:2; width:100%; height:100%; object-fit:cover;
+    border-radius:10px; pointer-events:none;
+    transform:translateZ(30px) scale(1.025);
+    -webkit-mask-image:radial-gradient(ellipse 66% 60% at 50% 46%, #000 50%, transparent 76%);
+    mask-image:radial-gradient(ellipse 66% 60% at 50% 46%, #000 50%, transparent 76%);
+    filter:drop-shadow(0 10px 14px rgba(5,6,12,.45)) saturate(1.06);
+  }
+  .pop-card .pop-fx{
+    position:absolute; z-index:3; left:-7%; top:-5%; width:114%; max-width:none; height:110%;
+    object-fit:cover; border-radius:12px; pointer-events:none;
+    transform:translateZ(58px) scale(1.05);
+    -webkit-mask-image:radial-gradient(ellipse 68% 64% at 50% 50%, transparent 57%, #000 81%, transparent 98%);
+    mask-image:radial-gradient(ellipse 68% 64% at 50% 50%, transparent 57%, #000 81%, transparent 98%);
+    opacity:.6; mix-blend-mode:screen;
+    filter:saturate(1.35) brightness(1.12);
+  }
+  .pop-card .pop-frame-flat{
+    position:absolute; inset:0; z-index:4; border-radius:10px; pointer-events:none;
+    transform:translateZ(5px);
+    border:1.5px solid rgba(255,255,255,.38);
+    box-shadow:inset 0 0 0 1px rgba(5,6,12,.22), inset 0 0 22px rgba(5,6,12,.14);
+  }
+  .pop-card.land .pop-char{
+    -webkit-mask-image:radial-gradient(ellipse 58% 66% at 50% 48%, #000 50%, transparent 76%);
+    mask-image:radial-gradient(ellipse 58% 66% at 50% 48%, #000 50%, transparent 76%);
+  }
+  .pop-hint{font-size:12.5px; color:var(--ink3); line-height:1.5; margin:10px 2px 0; text-align:center}
+  .pop-badge{
+    display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px;
+    border:1.5px solid var(--gold); color:var(--gold);
+    font-family:"Public Sans",sans-serif; font-size:11px; font-weight:800; letter-spacing:.06em;
+    text-transform:uppercase; vertical-align:2px; white-space:nowrap;
+  }
+  @media (prefers-reduced-motion: reduce){
+    .pop-card{transition:none}
+    .pop-card .pop-char{transform:translateZ(14px) scale(1.015)}
+    .pop-card .pop-fx{transform:translateZ(24px) scale(1.03)}
+  }
+  /* merged connected piece in pop tiers gets the same tilt separation */
+  .piece-merged-view.pop-piece{transform-style:preserve-3d; will-change:transform; transition:transform .22s ease-out; box-shadow:0 16px 40px rgba(5,6,12,.35)}
+  .piecebox .pop-wrap{perspective:1200px; padding:10px 8px 2px; overflow:visible}
   .x{float:right; border:1px solid var(--line2); background:var(--surface2); border-radius:9px; width:38px; height:38px; font-size:17px}
 
   footer.site{color:var(--ink3); font-size:12.5px; padding:18px 0 30px; line-height:1.6}
@@ -957,7 +1022,7 @@
           </button>
         </div>
         <div class="insp-stage" id="inspStage"></div>
-        <p class="insp-hint">Drag on the piece to spin it. The card back is a stylized stand-in — the set data has no scan of the back.</p>
+        <p class="insp-hint" id="inspHint">Drag on the piece to spin it. The card back is a stylized stand-in — the set data has no scan of the back.</p>
         <div class="g-insp-actions">
           <select id="inspFrameSel" class="hidden" aria-label="Frame for this piece">
             <option value="room">Room frame</option>
@@ -1170,6 +1235,21 @@
   <div class="sheet lightbox">
     <button class="x" data-close aria-label="Close">✕</button>
     <img id="lbImg" alt="" />
+    <!-- pop-out stage (UR and up only — built by openLightbox): three depths
+         of the SAME scan. Base = the whole card flat, frame and text included,
+         with the art's background sunk behind it; char = a centre-masked copy
+         raised toward you, so only the character lifts and the lettering is
+         never doubled; fx = an edge-ring copy furthest forward and larger
+         than the card, so the art's border effects spill past the edges. -->
+    <div class="pop-stage hidden" id="lbPopStage">
+      <div class="pop-card" id="lbPopCard">
+        <img class="pop-bg" id="lbPopBg" alt="" />
+        <img class="pop-char" id="lbPopChar" alt="" aria-hidden="true" />
+        <img class="pop-fx" id="lbPopFx" alt="" aria-hidden="true" />
+        <div class="pop-frame-flat" aria-hidden="true"></div>
+      </div>
+      <p class="pop-hint">Pop-out view — drag across the card to tilt it: the background sinks, the character stands raised, and the effects come past the edges.</p>
+    </div>
     <div class="cname" id="lbName"></div>
     <div class="ccode" id="lbCode"></div>
     <p id="lbMeta" style="margin-top:8px"></p>
@@ -1180,7 +1260,7 @@
 <div class="scrim" id="pieceScrim" role="dialog" aria-modal="true">
   <div class="sheet lightbox piecebox">
     <button class="x" data-close aria-label="Close">✕</button>
-    <div class="piece-merged-view" id="pieceView"></div>
+    <div class="pop-wrap" id="piecePopWrap"><div class="piece-merged-view" id="pieceView"></div></div>
     <div class="cname" id="pieceName"></div>
     <div class="ccode" id="pieceCode"></div>
     <p id="pieceMeta" style="margin-top:8px"></p>
@@ -1369,6 +1449,20 @@ const GROUP_OF = {};
 /* Hit tiers (UR level and up): the ones the Small tile view packs dense.
    Lower tiers (SSR / SR / R / PR) keep the large 2-across grid in both views. */
 const HIT_TIERS = new Set(["SE", "DSP", "SP", "AR", "BP", "MR", "PU", "DUR", "UR"]);
+/* ============ POP-OUT TIERS ============
+   The layered pop-out treatment (background recessed, character raised,
+   effects past the edges, layers separating on drag/tilt) covers UR and
+   everything above it, plus the Itachi promo it was modelled on: regular
+   UR, Diamond UR, PU, MR, BP, AR, SP, Diamond SP, SE and PR — and CR / OR
+   if a future set adds them. HR hangs in the same L3 hit band as UR, so
+   it pops too. ONLY R, SR and SSR stay flat, in Inspect and in the
+   checklist lightbox alike. */
+const POP_TIERS = new Set(["UR", "DUR", "PU", "MR", "BP", "AR", "SP", "DSP", "SE", "PR", "HR", "CR", "OR"]);
+function isPopTier(tierKey){ return POP_TIERS.has(tierKey); }
+function isPopExhibit(e){
+  return !!e && Array.isArray(e.ids) && e.ids.length > 0 &&
+    e.ids.every(id => { const r = cardEls[id]; return r && POP_TIERS.has(r.tier); });
+}
 const cardEls = {};   // id -> {root, qtyEl, dupeEl}
 TIERS.forEach(([key, disp, full, lvl, run, color, land]) => {
   const sec = document.createElement("section");
@@ -1735,18 +1829,57 @@ connectedList.addEventListener("click", e => {
   if (b) openLightbox(cardEls[b.dataset.piece]);
 });
 
+/* ---------- pop-out tilt (shared by the two lightboxes) ----------
+   Pointer position over the stage becomes a rotateX / rotateY on the
+   3D-preserved card; the layers' different translateZ depths do the
+   separating. Touch drags tilt too; leaving (or closing) eases it flat.
+   Reduced-motion visitors keep the layered depths at a fixed, gentle
+   angle instead of pointer tracking. */
+function attachPopTilt(stageEl, cardEl, maxY, maxX){
+  if (!stageEl || !cardEl || stageEl._popTilt) return;
+  stageEl._popTilt = true;
+  const apply = (nx, ny) => {
+    cardEl.classList.add("is-tilting");
+    cardEl.style.transform = "rotateY(" + (nx * maxY).toFixed(2) + "deg) rotateX(" + (-ny * maxX).toFixed(2) + "deg)";
+  };
+  const reset = () => { cardEl.classList.remove("is-tilting"); cardEl.style.transform = ""; };
+  stageEl.addEventListener("pointermove", e => {
+    if (REDUCED) return;
+    const r = cardEl.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+    const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+    apply(nx, ny);
+  });
+  stageEl.addEventListener("pointerleave", reset);
+  stageEl.addEventListener("pointerup", () => setTimeout(reset, 350));
+  stageEl._popReset = reset;
+  if (REDUCED) cardEl.style.transform = "rotateY(7deg) rotateX(-4deg)";
+}
+function resetPopTilt(stageEl, cardEl){
+  if (stageEl && stageEl._popReset) stageEl._popReset();
+  else if (cardEl) cardEl.style.transform = "";
+  if (REDUCED && cardEl) cardEl.style.transform = "rotateY(7deg) rotateX(-4deg)";
+}
+
 /* Merged-piece lightbox: the whole connected group, edge to edge, large. */
 function openPieceLightbox(g){
   if (!g) return;
-  $("#pieceView").innerHTML = g.ids.map(id => {
+  const pv = $("#pieceView");
+  pv.innerHTML = g.ids.map(id => {
     const rec = cardEls[id];
     return `<img src="${fileOf(rec.tier, rec.num)}" alt="${rec.name} — ${rec.code}" />`;
   }).join("");
+  const pop = g.ids.every(id => { const r = cardEls[id]; return r && POP_TIERS.has(r.tier); });
+  pv.classList.toggle("pop-piece", pop);
+  if (pop) attachPopTilt($("#piecePopWrap"), pv, 9, 6); else if (pv) pv.style.transform = "";
+  if (pop) resetPopTilt($("#piecePopWrap"), pv);
   $("#pieceName").textContent = g.title;
   $("#pieceCode").textContent = g.ids.map(id => cardEls[id].code).join("  +  ");
   const val = g.ids.reduce((a, id) => a + (cardEls[id].val || 0) * (state.qty[id] || 0), 0);
   $("#pieceMeta").textContent =
     "Connected art — all " + g.ids.length + " pieces owned, shown joined as one picture." +
+    (pop ? " Pop-out view — tilt it and the joined scene lifts off the surface; open it in the Gallery's Inspect for the full layered depth." : "") +
     (val ? " Combined fair value " + money(val) + " (NarutoDB)." : "");
   openScrim($("#pieceScrim"));
 }
@@ -1756,10 +1889,28 @@ function openLightbox(rec){
   const lvl = TIERS.find(t => t[0] === rec.tier);
   const failed = rec.root.querySelector(".imgbtn").classList.contains("imgfail");
   const imgEl = rec.root.querySelector("img");
-  $("#lbImg").style.display = failed || !imgEl ? "none" : "block";
+  const pop = isPopTier(rec.tier) && !failed && !!imgEl;
+  const popStage = $("#lbPopStage"), popCard = $("#lbPopCard");
+  /* UR and up open as the layered pop-out; R / SR / SSR (and any card
+     whose scan failed) keep the plain flat image, exactly as before. */
+  $("#lbImg").style.display = !pop && !failed && imgEl ? "block" : "none";
   if (imgEl) $("#lbImg").src = imgEl.src;
   $("#lbImg").alt = rec.name + " card";
+  popStage.classList.toggle("hidden", !pop);
+  if (pop){
+    const src = imgEl.src;
+    $("#lbPopBg").src = src; $("#lbPopBg").alt = rec.name + " card";
+    $("#lbPopChar").src = src; $("#lbPopFx").src = src;
+    popCard.classList.toggle("land", !!lvl[6]);
+    attachPopTilt(popStage, popCard, 17, 12);
+    resetPopTilt(popStage, popCard);
+  }
   $("#lbName").textContent = rec.name;
+  const nameEl = $("#lbName");
+  if (pop && !nameEl.querySelector(".pop-badge")){
+    const b = document.createElement("span"); b.className = "pop-badge"; b.textContent = "Pop-out";
+    nameEl.appendChild(b);
+  }
   $("#lbCode").textContent = codeOf(rec.tier, rec.num, lvl[3]) + (rec.run ? " · Serialized /" + rec.run : "");
   const q = state.qty[idOf(rec.tier, rec.num)] || 0;
   $("#lbMeta").textContent =
@@ -2199,6 +2350,70 @@ function loadCardTexture(rec, mat){
   };
   img.onerror = () => applyNoScan(rec, mat);
   img.src = fileOf(rec.tier, rec.num);
+}
+/* Load ONE scan into SEVERAL materials at once (the pop-out layers share
+   a single download and a single Texture). On failure the base material
+   gets the styled no-scan backing and the raised layers are hidden —
+   a missing scan must never leave ghost layers floating. */
+function loadCardTextureMulti(rec, parts){
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const t = new THREE.Texture(img);
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      t.needsUpdate = true;
+      parts.forEach(p => {
+        p.mat.map = t;
+        if (p.role === "bg"){ p.mat.emissiveMap = t; p.mat.emissive = new THREE.Color(0x2f2f2f); }
+        p.mat.color = new THREE.Color(0xffffff);
+        p.mat.needsUpdate = true;
+      });
+    } catch (err){ applyNoScan(rec, parts[0].mat); parts.slice(1).forEach(p => { if (p.mesh) p.mesh.visible = false; }); }
+  };
+  img.onerror = () => { applyNoScan(rec, parts[0].mat); parts.slice(1).forEach(p => { if (p.mesh) p.mesh.visible = false; }); };
+  img.src = fileOf(rec.tier, rec.num);
+}
+/* ---------- pop-out alpha masks (Inspect, UR and up) ----------
+   Generated once per orientation and cached. The character mask is a
+   feathered centre ellipse: the middle of the art (where the character
+   stands in every one of these full-art scans) lifts, while the outer
+   frame, corner art and lettering — all near the edges — exist only on
+   the flat base layer, so nothing is ever doubled. The effects mask is
+   the inverse idea: clear in the middle, solid in an outer ring, so a
+   larger copy of the scan shows ONLY its border energy past the card's
+   edges. Both are grayscale canvases used as THREE alphaMaps. */
+const _popAlphaCache = {};
+function popCharAlpha(land){
+  const key = land ? "charL" : "charP";
+  if (_popAlphaCache[key]) return _popAlphaCache[key];
+  const t = canvasTex(land ? 512 : 360, land ? 360 : 512, (x, w, h) => {
+    x.fillStyle = "#000"; x.fillRect(0, 0, w, h);
+    const g = x.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.08, w * 0.5, h * 0.46, Math.min(w, h) * 0.52);
+    g.addColorStop(0, "#fff"); g.addColorStop(0.62, "#fff"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.save();
+    x.translate(w / 2, h / 2); x.scale(land ? 1.22 : 1, land ? 1 : 1.14); x.translate(-w / 2, -h / 2);
+    x.fillStyle = g; x.fillRect(-w * 0.3, -h * 0.3, w * 1.6, h * 1.6);
+    x.restore();
+  });
+  try { t.colorSpace = THREE.NoColorSpace; } catch (err){}
+  _popAlphaCache[key] = t; return t;
+}
+function popFxAlpha(land){
+  const key = land ? "fxL" : "fxP";
+  if (_popAlphaCache[key]) return _popAlphaCache[key];
+  const t = canvasTex(land ? 512 : 360, land ? 360 : 512, (x, w, h) => {
+    x.fillStyle = "#000"; x.fillRect(0, 0, w, h);
+    const g = x.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.3, w * 0.5, h * 0.5, Math.min(w, h) * 0.72);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.58, "rgba(255,255,255,0)");
+    g.addColorStop(0.8, "#fff"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.save();
+    x.translate(w / 2, h / 2); x.scale(land ? 1.18 : 1, land ? 1 : 1.12); x.translate(-w / 2, -h / 2);
+    x.fillStyle = g; x.fillRect(-w * 0.3, -h * 0.3, w * 1.6, h * 1.6);
+    x.restore();
+  });
+  try { t.colorSpace = THREE.NoColorSpace; } catch (err){}
+  _popAlphaCache[key] = t; return t;
 }
 
 /* ---------- the hall ---------- */
@@ -8649,13 +8864,57 @@ function buildInspectObject(e){
   const board = new THREE.Mesh(new THREE.PlaneGeometry(bare ? s.w : s.w + 0.03, bare ? s.h : s.h + 0.03), boardMat);
   board.position.z = 0.04; grp.add(board);
   const n = e.ids.length;
+  const pop = isPopExhibit(e);
+  grp.userData.pop = pop;
+  grp.userData.popLayers = [];
   e.ids.forEach((id, j) => {
     const rec = cardEls[id];
-    const cm = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.42, metalness: 0.05 });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), cm);
-    plane.position.set(n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0, 0, 0.048);
-    grp.add(plane);
-    loadCardTexture(rec, cm);
+    const cx = n > 1 ? (j - (n - 1) / 2) * (s.pw + s.gap) : 0;
+    if (!pop){
+      const cm = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.42, metalness: 0.05 });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), cm);
+      plane.position.set(cx, 0, 0.048);
+      grp.add(plane);
+      loadCardTexture(rec, cm);
+      return;
+    }
+    /* POP-OUT (UR and up): three depths of the same scan, exactly the
+       approved Itachi / Naruto / Kakashi recipe —
+       · base at z .048: the whole card FLAT — frame, corner art and all
+         lettering live only here — tinted a touch dark so the art's
+         background reads as sunk / recessed behind what lifts;
+       · character at z .125: a centre-masked copy (see popCharAlpha) —
+         only the middle of the art rises, standing off the surface with
+         its own soft shadow plane just behind it at z .085;
+       · effects at z .185: a copy 20% wider / 16% taller than the card
+         showing only its outer ring (see popFxAlpha) — chakra ribbons,
+         crows, water and energy at the borders spill PAST the card's
+         edges toward the viewer.
+       The depths are real geometry, so dragging to spin/tilt in Inspect
+       separates the layers by parallax with no extra code; the render
+       loop also breathes the effects layer a few millimetres so the
+       spill feels alive even held still. When the piece is flipped,
+       these front layers face away and the card back shows as before. */
+    const land = !!e.land;
+    const bgMat = new THREE.MeshStandardMaterial({ color: 0xbdbdbd, roughness: 0.46, metalness: 0.05 });
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(s.pw, s.ph), bgMat);
+    bg.position.set(cx, 0, 0.048); bg.renderOrder = 1; grp.add(bg);
+    const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, alphaMap: popCharAlpha(land), depthWrite: false });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(s.pw * 0.99, s.ph * 0.99), shMat);
+    shadow.position.set(cx + s.pw * 0.022, -s.ph * 0.02, 0.085); shadow.renderOrder = 2; grp.add(shadow);
+    const charMat = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.38, metalness: 0.05, transparent: true, alphaMap: popCharAlpha(land), depthWrite: false });
+    const char = new THREE.Mesh(new THREE.PlaneGeometry(s.pw * 0.99, s.ph * 0.99), charMat);
+    char.position.set(cx, 0, 0.125); char.renderOrder = 3; grp.add(char);
+    const fxMat = new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.35, metalness: 0.05, transparent: true, opacity: 0.92, alphaMap: popFxAlpha(land), depthWrite: false });
+    const fx = new THREE.Mesh(new THREE.PlaneGeometry(s.pw * 1.2, s.ph * 1.16), fxMat);
+    fx.position.set(cx, 0, 0.185); fx.renderOrder = 4; grp.add(fx);
+    grp.userData.popLayers.push({ mesh: fx, baseZ: 0.185, baseX: cx, kind: "fx" });
+    grp.userData.popLayers.push({ mesh: char, baseZ: 0.125, baseX: cx, kind: "char" });
+    loadCardTextureMulti(rec, [
+      { mat: bgMat, mesh: bg, role: "bg" },
+      { mat: charMat, mesh: char, role: "char" },
+      { mat: fxMat, mesh: fx, role: "fx" }
+    ]);
   });
   /* the back: a dark back panel closes the frame; the card's own back (or a
      joined piece's backing board) sits in it, seen when you flip it over */
@@ -8731,6 +8990,19 @@ function startInspectLoop(){
     if (INSP.obj){
       INSP.obj.rotation.y = INSP.yaw;
       INSP.obj.rotation.x = INSP.pitch;
+      /* pop-out breathing: the effects layer drifts a few millimetres
+         toward the viewer and back, the character layer half as much —
+         the separation reads even before you drag. Real Z movement, so
+         it compounds with the drag/tilt parallax instead of faking it.
+         Stilled entirely for reduced-motion visitors. */
+      const layers = INSP.obj.userData && INSP.obj.userData.popLayers;
+      if (layers && layers.length){
+        const b = REDUCED ? 0 : Math.sin(now * 0.0011);
+        layers.forEach((L, i) => {
+          if (!L.mesh) return;
+          L.mesh.position.z = L.baseZ + b * (L.kind === "fx" ? 0.009 : 0.004) * (i % 2 ? 1 : 0.85);
+        });
+      }
       INSP.camera.position.set(0, 0, INSP.dist);
       INSP.camera.lookAt(0, 0, 0);
     }
@@ -8756,7 +9028,13 @@ function openInspect(e){
     return;
   }
   $("#inspName").textContent = exhibitName(e);
-  $("#inspMeta").textContent = exhibitSub(e) + " · Shown in your chosen frame and mat.";
+  const inspPop = isPopExhibit(e);
+  $("#inspMeta").textContent = exhibitSub(e) + " · Shown in your chosen frame and mat." +
+    (inspPop ? " · Pop-out view." : "");
+  const inspHintEl = $("#inspHint");
+  if (inspHintEl) inspHintEl.textContent = inspPop
+    ? "Pop-out view — drag to tilt it and watch the scene separate: the background sinks back, the character stands raised off the card, and the effects spill past the edges toward you. Flip over for the back."
+    : "Drag on the piece to spin it. The card back is a stylized stand-in — the set data has no scan of the back.";
   /* reveal the in-stage overlay — inside fullscreen when the stage is
      fullscreen, inside the hall when it isn't. When the tap came from the
      list under the stage, bring the stage into view so the pop-out is seen. */
@@ -8778,8 +9056,12 @@ function openInspect(e){
     onInspectResize();
     const s = exhibitSize(e);
     const halfFov = Math.tan(INSP.camera.fov * Math.PI / 360);
-    const fitH = (s.h + 0.34) / 2 / halfFov;
-    const fitW = (s.w + 0.34) / 2 / halfFov / Math.max(0.6, INSP.camera.aspect);
+    /* a pop-out piece needs extra headroom: its effects layer is wider
+       and taller than the card itself and must not clip at the stage
+       edges when it spills past them */
+    const padW = inspPop ? 0.62 : 0.34, padH = inspPop ? 0.52 : 0.34;
+    const fitH = (s.h + padH) / 2 / halfFov;
+    const fitW = (s.w + padW) / 2 / halfFov / Math.max(0.6, INSP.camera.aspect);
     INSP.dist = Math.max(fitH, fitW) * 1.08;
     startInspectLoop();
   } catch (err){
