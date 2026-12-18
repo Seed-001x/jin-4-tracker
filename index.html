@@ -392,6 +392,19 @@
   .gg-bar .seg{background:rgba(9,10,17,.72); border-color:rgba(255,255,255,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
   .gg-bar .seg button{color:rgba(255,255,255,.82)}
   .gg-bar .seg button[aria-pressed="true"]{background:#fff; color:#14100a}
+  .gg-bar .toolbtn[aria-pressed="true"]{background:#fff; color:#14100a; border-color:#fff}
+  .gg-bar #ggSymBtn{flex:0 0 auto; white-space:nowrap}
+  /* the symmetry-assist readout: names the snap a drag just caught
+     (centred / mirrored / even spacing / level) while the gold guide
+     lines show where it landed */
+  .gg-snap{
+    position:absolute; left:50%; transform:translateX(-50%);
+    top:calc(120px + env(safe-area-inset-top,0px)); z-index:5;
+    background:rgba(9,10,17,.8); color:#f3d98b; border:1px solid rgba(243,217,139,.55);
+    border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; letter-spacing:.02em;
+    pointer-events:none; white-space:nowrap;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
   .gg-wallsel{
     padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.42);
     background:rgba(9,10,17,.72); color:#fff; font:inherit; font-weight:600; font-size:13px;
@@ -458,7 +471,8 @@
   /* while Inspect is open the hall's own controls step aside */
   .g-stage.inspecting .g-hud,
   .g-stage.inspecting .g-joy,
-  .g-stage.inspecting .gg-bar{visibility:hidden; pointer-events:none}
+  .g-stage.inspecting .gg-bar,
+  .g-stage.inspecting .gg-snap{visibility:hidden; pointer-events:none}
 
   /* ---------- room customization sheet ---------- */
   .swatches{display:flex; flex-wrap:wrap; gap:8px}
@@ -740,8 +754,10 @@
           <button data-m="edit" aria-pressed="true">Arrange</button>
           <button data-m="walk" aria-pressed="false">Walk it</button>
         </div>
+        <button class="toolbtn" id="ggSymBtn" aria-pressed="true" title="Symmetry assist: while you drag a piece it snaps to the wall's centre, mirrors a piece on the other side, and evens out the spacing — gold guide lines show where it caught">Symmetry</button>
         <select class="gg-wallsel" id="ggWallSel" aria-label="Choose a wall"></select>
       </div>
+      <div class="gg-snap hidden" id="ggSnap" aria-hidden="true"></div>
       <div class="g-fade" id="gFade" aria-hidden="true"></div>
       <!-- inspect lives INSIDE the stage: the piece pops out right here, in
            the world — fullscreen included — never in a page popup outside it -->
@@ -1923,9 +1939,12 @@ function makeExhibitMesh(e, idx, side, z, mats){
     grp.add(plane); G.pick.push(plane);
     loadCardTexture(rec, cm);
   });
+  /* the info placard hangs directly UNDER the frame, centred on it —
+     museum-label style — never off to the side, where it used to float
+     in the gap between two pieces hung side by side */
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26),
     new THREE.MeshStandardMaterial({ map: placardTexture(e), roughness: 0.85 }));
-  pl.position.set(s.w / 2 + 0.33, -0.32, 0.03);
+  pl.position.set(0, -(s.h / 2 + 0.25), 0.03);
   grp.add(pl);
   grp.position.set(side * (WALL_X - 0.045), HANG_Y, z);
   grp.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -2428,6 +2447,7 @@ function migrateWallId(h){
 let GG = null;               // three.js world for the grand hall
 let gFocus = "main";         // which hall the keyboard drives: "main" | "grand"
 let ggWall = "A-NW", ggMode = "edit", ggSelIdx = -1, ggDirty = true;
+let ggSym = true;   // symmetry assist: drags snap to centre / mirror / even spacing / edge-to-edge, with gold guide lines
 let ggStops = [], ggView = 0, ggNear = -1, ggLastStop = -1, ggGlide = null, ggStopPoses = [];
 const ggKeys = { fwd:false, back:false, left:false, right:false };
 let hangEntriesCache = [];
@@ -2465,7 +2485,9 @@ function clampHang(h){
   const s = hangSize(h), len = def.to - def.from;
   const hu = Math.min(0.48, (s.w / 2 + 0.06) / len);
   h.u = Math.max(hu, Math.min(1 - hu, h.u));
-  h.y = Math.max(s.h / 2 + 0.1, Math.min(GG_H - s.h / 2 - 0.06, h.y));
+  /* the floor clearance leaves room for the placard that now hangs
+     under the frame (its bottom edge sits 0.38 below the frame's) */
+  h.y = Math.max(s.h / 2 + 0.46, Math.min(GG_H - s.h / 2 - 0.06, h.y));
 }
 /* Wall geometry: u runs left→right as seen by a viewer facing the wall. */
 function wallTransform(wall, u, y){
@@ -2491,6 +2513,116 @@ function wallYaw(wall){   // camera yaw that faces the wall straight on
   const def = MUSEUM_WALLS[wall];
   if (def.axis === "x") return def.nSign > 0 ? 0 : Math.PI;
   return def.nSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+}
+
+/* ---------- symmetry assist ----------
+   While a piece is dragged along its wall, the assist watches for the
+   spots that make a wall read balanced and snaps to the nearest one
+   within reach (~30 cm): the wall's centre, the mirror of another piece
+   across that centre, an even-spacing spot (the gap on both sides made
+   equal, or the run's existing gap repeated at the end), an edge-to-edge
+   join against a neighbour, and — vertically — level with a neighbour's
+   centre height. Gold guide lines on the wall plus a small readout pill
+   (#ggSnap) show exactly what caught. The Symmetry button in the bar
+   turns the whole thing off; drags then stay freehand. */
+let ggGuideGroup = null;
+function ggClearGuides(){
+  if (ggGuideGroup){
+    [...ggGuideGroup.children].forEach(m => {
+      ggGuideGroup.remove(m);
+      m.geometry.dispose();
+      if (m.material) m.material.dispose();
+    });
+    ggGuideGroup.visible = false;
+  }
+  const lbl = $("#ggSnap");
+  if (lbl) lbl.classList.add("hidden");
+}
+function ggDrawGuides(h, spec){
+  ggClearGuides();
+  if (!spec || !GG || !GG.scene) return;
+  if (!ggGuideGroup || ggGuideGroup.parent !== GG.scene){
+    ggGuideGroup = new THREE.Group();
+    GG.scene.add(ggGuideGroup);
+  }
+  const mat = new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.92, depthTest: false, side: THREE.DoubleSide });
+  const n = wallNormal(h.wall);
+  spec.v.forEach(u => {
+    const t = wallTransform(h.wall, u, GG_H / 2);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.018, GG_H - 0.35), mat);
+    m.position.copy(t.pos).addScaledVector(n, 0.04);
+    m.rotation.y = t.rotY; m.renderOrder = 999;
+    ggGuideGroup.add(m);
+  });
+  if (spec.h != null){
+    const def = MUSEUM_WALLS[h.wall];
+    const t = wallTransform(h.wall, 0.5, spec.h);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry((def.to - def.from) - 0.15, 0.018), mat);
+    m.position.copy(t.pos).addScaledVector(n, 0.04);
+    m.rotation.y = t.rotY; m.renderOrder = 999;
+    ggGuideGroup.add(m);
+  }
+  ggGuideGroup.visible = true;
+  const lbl = $("#ggSnap");
+  if (lbl && spec.text){ lbl.textContent = spec.text; lbl.classList.remove("hidden"); }
+}
+function ggSnapPiece(ed, h){
+  if (!ggSym){ ggClearGuides(); ed.guideKey = ""; return; }
+  const def = MUSEUM_WALLS[h.wall];
+  if (!def) return;
+  const len = def.to - def.from, TH = 0.30 / len;   // snap reach, in u units
+  const myW = (hangSize(h).w || 0.6) / len;
+  const others = [];
+  HANGINGS.forEach((o, i) => {
+    if (i !== ed.idx && o.wall === h.wall)
+      others.push({ u: o.u, y: o.y, w: (hangSize(o).w || 0.6) / len });
+  });
+  let best = null;
+  const consider = (targetU, text, lines) => {
+    const d = Math.abs(targetU - h.u);
+    if (d <= TH && (!best || d < best.d - 1e-9)) best = { d, targetU, text, lines };
+  };
+  consider(0.5, "Centred on the wall", [0.5]);
+  others.forEach(o => consider(1 - o.u, "Mirrored across the centre", [1 - o.u, o.u, 0.5]));
+  const sorted = others.slice().sort((a, b) => a.u - b.u);
+  let P = null, S = null;
+  sorted.forEach(o => { if (o.u < h.u - 1e-6) P = o; if (o.u > h.u + 1e-6 && !S) S = o; });
+  if (P) consider(P.u + (P.w + myW) / 2, "Edge to edge", [P.u, P.u + (P.w + myW) / 2]);
+  if (S) consider(S.u - (S.w + myW) / 2, "Edge to edge", [S.u - (S.w + myW) / 2, S.u]);
+  if (P && S){
+    const t = (P.u + P.w / 2 + S.u - S.w / 2) / 2;
+    consider(t, "Even spacing", [P.u, t, S.u]);
+  } else if (P){
+    const P2 = sorted[sorted.indexOf(P) - 1];
+    if (P2){
+      const gap = (P.u - P2.u) - (P.w + P2.w) / 2;
+      const t = P.u + P.w / 2 + gap + myW / 2;
+      consider(t, "Even spacing", [P2.u, P.u, t]);
+    }
+  } else if (S){
+    const S2 = sorted[sorted.indexOf(S) + 1];
+    if (S2){
+      const gap = (S2.u - S.u) - (S2.w + S.w) / 2;
+      const t = S.u - S.w / 2 - gap - myW / 2;
+      consider(t, "Even spacing", [S.u, S2.u, t]);
+    }
+  }
+  let ySnap = null;
+  others.forEach(o => {
+    const d = Math.abs(o.y - h.y);
+    if (d <= 0.22 && (!ySnap || d < ySnap.d)) ySnap = { d, y: o.y };
+  });
+  if (best){ h.u = best.targetU; clampHang(h); }
+  if (ySnap) h.y = ySnap.y;
+  if (!best && !ySnap){ ggClearGuides(); ed.guideKey = ""; return; }
+  const key = (best ? best.targetU.toFixed(3) : "-") + "|" + (ySnap ? ySnap.y.toFixed(2) : "-");
+  if (ed.guideKey === key) return;   // same snap still caught — guides already up
+  ed.guideKey = key;
+  ggDrawGuides(h, {
+    v: best ? best.lines : [],
+    h: ySnap ? ySnap.y : null,
+    text: best ? best.text + (ySnap ? " · level" : "") : "Level with its neighbour"
+  });
 }
 
 function ensureGrandBuilt(){
@@ -2807,9 +2939,11 @@ function makeHangMesh(h, idx, mats){
     grp.add(plane); GG.pick.push(plane);
     loadCardTexture(rec, cm);
   });
+  /* same museum label as the main hall: centred directly under the
+     frame, so pieces can hang side by side each with its own info box */
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26),
     new THREE.MeshStandardMaterial({ map: placardTexture(e), roughness: 0.85 }));
-  pl.position.set(s.w / 2 + 0.33, -0.32, 0.03);
+  pl.position.set(0, -(s.h / 2 + 0.25), 0.03);
   grp.add(pl);
   const t = wallTransform(h.wall, h.u, h.y);
   grp.position.copy(t.pos); grp.rotation.y = t.rotY;
@@ -2979,7 +3113,7 @@ function syncGGChrome(){
   $("#gJoy").classList.remove("hidden");
   $("#gHint").textContent = walk
     ? "Joystick to walk · drag to look · drag a framed piece to slide it along its wall · tap a piece to inspect it · the atrium door takes you back"
-    : "Joystick to walk · drag to look · drag a piece along its wall to place it · tap a selected piece again to inspect it — Take down lives there";
+    : "Joystick to walk · drag to look · drag a piece to place it — Symmetry snaps it centred, mirrored, evenly spaced or edge to edge · tap a selected piece again to inspect it — Take down lives there";
   if (walk){ ggSel.classList.add("hidden"); refreshGrandHud(); }
   else {
     /* in Arrange the HUD label names the wall you're working with */
@@ -3174,6 +3308,7 @@ function attachGrandInput(cv){
       const uy = pointToUY(h.wall, hitP);
       h.u = uy.u + ed.offU; h.y = uy.y + ed.offY;
       clampHang(h);
+      ggSnapPiece(ed, h);   // symmetry assist: catch centre / mirror / spacing / edge / level
       moveHangMesh(ed.idx);
       ed.dragging = true;
     }
@@ -3226,6 +3361,7 @@ function attachGrandInput(cv){
       edrag = null;
       if (ed.timer) clearTimeout(ed.timer);
       if (ed.armed) ggResetPieceScale(ed.idx);
+      ggClearGuides();
       if (ed.dragging) saveState();
       else if (ed.armed){ /* picked it up and set it straight back down — nothing moved */ }
       /* a plain tap on a piece: in Walk it pops out to inspect; in
@@ -3247,6 +3383,7 @@ function attachGrandInput(cv){
     if (edrag && (!e || e.pointerId === edrag.pid)){
       if (edrag.timer) clearTimeout(edrag.timer);
       if (edrag.armed) ggResetPieceScale(edrag.idx);
+      ggClearGuides();
       if (edrag.dragging) saveState();
       edrag = null;
     }
@@ -3254,6 +3391,14 @@ function attachGrandInput(cv){
   });
 }
 document.querySelectorAll("#ggModeSeg button").forEach(b => b.addEventListener("click", () => { gFocus = "grand"; setGGMode(b.dataset.m); }));
+$("#ggSymBtn").addEventListener("click", () => {
+  ggSym = !ggSym;
+  $("#ggSymBtn").setAttribute("aria-pressed", ggSym ? "true" : "false");
+  if (!ggSym) ggClearGuides();
+  toast(ggSym
+    ? "Symmetry assist on — drag a piece near the centre, a mirror spot, an even gap or a neighbour's edge and it snaps in"
+    : "Symmetry assist off — drags are freehand");
+});
 /* wall pickers: the stage toolbar select (which wall Arrange faces) and the
    selection-panel select (which wall the chosen piece hangs on) */
 (function buildWallSelects(){
